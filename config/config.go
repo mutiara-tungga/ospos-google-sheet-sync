@@ -8,22 +8,26 @@ import (
 )
 
 type envConfig struct {
-	AppPort string `env:"APP_PORT" envDefault:"8080"`
-	AppName string `env:"APP_NAME" envDefault:"golang-rest-api"`
+	AppName string `env:"APP_NAME" envDefault:"ospos-google-sheet-sync"`
 
-	JWTRSAPrivateKey string `env:"JWT_RSA_PRIVATE_KEY"`
-	JWTRSAPublicKey  string `env:"JWT_RSA_PUBLIC_KEY"`
+	// MariaDB (OSPOS, read-only)
+	MariaDBHost     string `env:"MARIADB_HOST" envDefault:"127.0.0.1"`
+	MariaDBPort     string `env:"MARIADB_PORT" envDefault:"3306"`
+	MariaDBUser     string `env:"MARIADB_USER"`
+	MariaDBPass     string `env:"MARIADB_PASS"`
+	MariaDBDatabase string `env:"MARIADB_DATABASE" envDefault:"ospos"`
 
-	DatabaseHost        string `env:"DATABASE_HOST"`
-	DatabasePort        string `env:"DATABASE_PORT"`
-	DatabaseUser        string `env:"DATABASE_USER"`
-	DatabasePass        string `env:"DATABASE_PASS"`
-	DatabaseName        string `env:"DATABASE_NAME"`
-	DatabaseMaxOpenConn int    `env:"DATABASE_MAX_OPEN_CONN"`
-	DatabaseMaxIdleConn int    `env:"DATABASE_MAX_IDLE_CONN"`
-	DatabaseMaxLifeTime int    `env:"DATABASE_MAX_LIFE_TIME"`
+	// Google Sheets
+	GSheetCredentialsFile string `env:"GSHEET_CREDENTIALS_FILE" envDefault:"secrets/google-service-account.json"`
+	GSheetSpreadsheetID   string `env:"GSHEET_SPREADSHEET_ID"`
+	GSheetSheetName       string `env:"GSHEET_SHEET_NAME" envDefault:"Products"`
 
-	Version string `env:"VERSION"`
+	// Sync
+	SyncInterval string `env:"SYNC_INTERVAL" envDefault:"1h"`
+
+	// Telegram Alerts (optional)
+	TelegramBotToken string `env:"TELEGRAM_BOT_TOKEN"`
+	TelegramChatID   string `env:"TELEGRAM_CHAT_ID"`
 }
 
 var (
@@ -43,6 +47,5 @@ func LoadEnvConfig() {
 			panic(err)
 		}
 		envCfg = c
-		// cfg.Version = buildutil.Version // TODO: get when build
 	})
 }

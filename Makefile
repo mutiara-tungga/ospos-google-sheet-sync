@@ -10,5 +10,8 @@ migratedown:
 run-rest-api:
 	go run cmd/api/main.go
 
+run-sync:
+	go run cmd/sync/main.go
+
 swaggo:
 	swag init -g cmd/api/main.go --pd
