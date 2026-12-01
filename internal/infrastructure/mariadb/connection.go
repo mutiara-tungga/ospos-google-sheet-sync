@@ -3,6 +3,7 @@ package mariadb
 import (
 	"database/sql"
 	"fmt"
+	"time"
 
 	_ "github.com/go-sql-driver/mysql"
 )
@@ -18,7 +19,7 @@ type Config struct {
 
 // NewConnection opens a MariaDB connection pool and verifies it with a ping.
 func NewConnection(cfg Config) (*sql.DB, error) {
-	dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?parseTime=true&charset=utf8",
+	dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?parseTime=true&charset=utf8mb4",
 		cfg.User, cfg.Password, cfg.Host, cfg.Port, cfg.Database,
 	)
 
@@ -29,6 +30,7 @@ func NewConnection(cfg Config) (*sql.DB, error) {
 
 	db.SetMaxOpenConns(5)
 	db.SetMaxIdleConns(2)
+	db.SetConnMaxLifetime(5 * time.Minute)
 
 	if err := db.Ping(); err != nil {
 		db.Close()

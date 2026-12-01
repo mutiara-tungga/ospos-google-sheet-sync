@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
 	"net/http"
 	"time"
 
@@ -90,7 +91,7 @@ func (n *Notifier) NotifySyncError(ctx context.Context, syncErr error) error {
 			"<b>Error:</b> %s\n\n"+
 			"The sync will retry on the next cycle.",
 		time.Now().Format("2006-01-02 15:04:05 MST"),
-		syncErr.Error(),
+		html.EscapeString(syncErr.Error()),
 	)
 	return n.Notify(ctx, msg)
 }

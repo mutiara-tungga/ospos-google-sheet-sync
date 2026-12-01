@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"time"
 
 	"golang-rest-api/internal/entities"
 
@@ -57,17 +58,33 @@ func productToRow(p entities.Product) []interface{} {
 		int64(math.Round(p.UnitPrice)),
 		p.Category,
 		p.Description,
-		strconv.FormatFloat(p.Quantity, 'f', 2, 64),
+		math.Round(p.Quantity*100) / 100,
 	}
 }
 
-// rowsEqual compares two sheet rows field-by-field (as strings).
+// cellString normalizes a cell value to a string without scientific notation for numbers.
+func cellString(v interface{}) string {
+	switch val := v.(type) {
+	case float64:
+		return strconv.FormatFloat(val, 'f', -1, 64)
+	case int64:
+		return strconv.FormatInt(val, 10)
+	case int:
+		return strconv.Itoa(val)
+	case string:
+		return val
+	default:
+		return fmt.Sprintf("%v", val)
+	}
+}
+
+// rowsEqual compares two sheet rows field-by-field.
 func rowsEqual(a, b []interface{}) bool {
 	if len(a) != len(b) {
 		return false
 	}
 	for i := range a {
-		if fmt.Sprintf("%v", a[i]) != fmt.Sprintf("%v", b[i]) {
+		if cellString(a[i]) != cellString(b[i]) {
 			return false
 		}
 	}
@@ -142,12 +159,6 @@ func (w *Writer) WriteProducts(ctx context.Context, products []entities.Product)
 		return w.fullWrite(ctx, products)
 	}
 
-	// Build a set of active product IDs from DB
-	activeIDs := make(map[int]bool, len(products))
-	for _, p := range products {
-		activeIDs[p.ItemID] = true
-	}
-
 	// Collect batch update data and rows to delete
 	var updateData []*sheets.ValueRange
 	var newRows [][]interface{}
@@ -214,10 +225,32 @@ func (w *Writer) WriteProducts(ctx context.Context, products []entities.Product)
 		}
 	}
 
-	return nil
+	return w.updateLastSynced(ctx)
 }
 
 // deleteRows removes rows at the given 0-based indices using batchUpdate.
+
+// updateLastSynced writes the last sync timestamp to cells I1:J1.
+func (w *Writer) updateLastSynced(ctx context.Context) error {
+	cellRange := fmt.Sprintf("%s!I1:J1", w.sheetName)
+	valueRange := &sheets.ValueRange{
+		Values: [][]interface{}{
+			{"Last Synced", time.Now().Format("02-01-2006 15:04:05 MST")},
+		},
+	}
+
+	_, err := w.service.Spreadsheets.Values.Update(
+		w.spreadsheetID,
+		cellRange,
+		valueRange,
+	).ValueInputOption("RAW").Context(ctx).Do()
+	if err != nil {
+		return fmt.Errorf("googlesheet: failed to update last synced timestamp: %w", err)
+	}
+
+	return nil
+}
+
 // Rows are deleted from bottom to top to avoid index shifting.
 func (w *Writer) deleteRows(ctx context.Context, rowIndices []int) error {
 	// Get the sheet ID (not the spreadsheet ID, but the individual sheet/tab ID)
@@ -304,5 +337,5 @@ func (w *Writer) fullWrite(ctx context.Context, products []entities.Product) err
 		return fmt.Errorf("googlesheet: failed to write sheet: %w", err)
 	}
 
-	return nil
+	return w.updateLastSynced(ctx)
 }
