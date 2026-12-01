@@ -6,6 +6,8 @@ services:
     container_name: ospos-google-sheet-sync
     env_file:
       - ../.env
+    environment:
+      TZ: ${TZ:-Asia/Jakarta}
     volumes:
       - ../secrets:/app/secrets:ro
     extra_hosts:
