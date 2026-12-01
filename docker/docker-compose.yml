@@ -2,7 +2,7 @@ services:
   ospos-sync:
     build:
       context: ..
-      dockerfile: docker/Dockerfile.sync
+      dockerfile: Dockerfile
     container_name: ospos-google-sheet-sync
     env_file:
       - ../.env
