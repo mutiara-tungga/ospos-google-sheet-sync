@@ -9,27 +9,28 @@ import (
 	"google.golang.org/api/sheets/v4"
 )
 
-var _ ISheets = (*googleSheetsService)(nil)
+var _ ISheets = GoogleSheets{}
 
-type googleSheetsService struct {
-	service *sheets.Service
+// GoogleSheets embeds the generated API client and adds the operations used by adapters.
+type GoogleSheets struct {
+	*sheets.Service
 }
 
-func newGoogleSheetsService(ctx context.Context, credentialsFile string) (*googleSheetsService, error) {
+func newGoogleSheetsService(ctx context.Context, credentialsFile string) (GoogleSheets, error) {
 	service, err := sheets.NewService(ctx, option.WithCredentialsFile(credentialsFile))
 	if err != nil {
-		return nil, fmt.Errorf("googlesheet: failed to create service: %w", err)
+		return GoogleSheets{}, fmt.Errorf("googlesheet: failed to create service: %w", err)
 	}
-	return &googleSheetsService{service: service}, nil
+	return GoogleSheets{Service: service}, nil
 }
 
 // NewGoogleSheetsService creates the Google Sheets API implementation.
-func NewGoogleSheetsService(ctx context.Context, credentialsFile string) (ISheets, error) {
+func NewGoogleSheetsService(ctx context.Context, credentialsFile string) (GoogleSheets, error) {
 	return newGoogleSheetsService(ctx, credentialsFile)
 }
 
-func (s *googleSheetsService) GetValues(ctx context.Context, spreadsheetID, readRange string) ([][]interface{}, error) {
-	response, err := s.service.Spreadsheets.Values.Get(spreadsheetID, readRange).
+func (s GoogleSheets) GetValues(ctx context.Context, spreadsheetID, readRange string) ([][]interface{}, error) {
+	response, err := s.Spreadsheets.Values.Get(spreadsheetID, readRange).
 		ValueRenderOption("UNFORMATTED_VALUE").Context(ctx).Do()
 	if err != nil {
 		return nil, err
@@ -37,7 +38,7 @@ func (s *googleSheetsService) GetValues(ctx context.Context, spreadsheetID, read
 	return response.Values, nil
 }
 
-func (s *googleSheetsService) BatchUpdateValues(ctx context.Context, spreadsheetID string, data []ValueRange) error {
+func (s GoogleSheets) BatchUpdateValues(ctx context.Context, spreadsheetID string, data []ValueRange) error {
 	apiData := make([]*sheets.ValueRange, 0, len(data))
 	for _, valueRange := range data {
 		apiData = append(apiData, &sheets.ValueRange{
@@ -45,15 +46,15 @@ func (s *googleSheetsService) BatchUpdateValues(ctx context.Context, spreadsheet
 			Values: valueRange.Values,
 		})
 	}
-	_, err := s.service.Spreadsheets.Values.BatchUpdate(
+	_, err := s.Spreadsheets.Values.BatchUpdate(
 		spreadsheetID,
 		&sheets.BatchUpdateValuesRequest{ValueInputOption: "RAW", Data: apiData},
 	).Context(ctx).Do()
 	return err
 }
 
-func (s *googleSheetsService) AppendValues(ctx context.Context, spreadsheetID, appendRange string, values [][]interface{}) error {
-	_, err := s.service.Spreadsheets.Values.Append(
+func (s GoogleSheets) AppendValues(ctx context.Context, spreadsheetID, appendRange string, values [][]interface{}) error {
+	_, err := s.Spreadsheets.Values.Append(
 		spreadsheetID,
 		appendRange,
 		&sheets.ValueRange{Values: values},
@@ -61,8 +62,8 @@ func (s *googleSheetsService) AppendValues(ctx context.Context, spreadsheetID, a
 	return err
 }
 
-func (s *googleSheetsService) UpdateValues(ctx context.Context, spreadsheetID, writeRange string, values [][]interface{}) error {
-	_, err := s.service.Spreadsheets.Values.Update(
+func (s GoogleSheets) UpdateValues(ctx context.Context, spreadsheetID, writeRange string, values [][]interface{}) error {
+	_, err := s.Spreadsheets.Values.Update(
 		spreadsheetID,
 		writeRange,
 		&sheets.ValueRange{Values: values},
@@ -70,8 +71,8 @@ func (s *googleSheetsService) UpdateValues(ctx context.Context, spreadsheetID, w
 	return err
 }
 
-func (s *googleSheetsService) ClearValues(ctx context.Context, spreadsheetID, clearRange string) error {
-	_, err := s.service.Spreadsheets.Values.Clear(
+func (s GoogleSheets) ClearValues(ctx context.Context, spreadsheetID, clearRange string) error {
+	_, err := s.Spreadsheets.Values.Clear(
 		spreadsheetID,
 		clearRange,
 		&sheets.ClearValuesRequest{},
@@ -79,7 +80,7 @@ func (s *googleSheetsService) ClearValues(ctx context.Context, spreadsheetID, cl
 	return err
 }
 
-func (s *googleSheetsService) DeleteRows(ctx context.Context, spreadsheetID, sheetName string, rowIndices []int) error {
+func (s GoogleSheets) DeleteRows(ctx context.Context, spreadsheetID, sheetName string, rowIndices []int) error {
 	if len(rowIndices) == 0 {
 		return nil
 	}
@@ -104,15 +105,15 @@ func (s *googleSheetsService) DeleteRows(ctx context.Context, spreadsheetID, she
 		})
 	}
 
-	_, err = s.service.Spreadsheets.BatchUpdate(
+	_, err = s.Spreadsheets.BatchUpdate(
 		spreadsheetID,
 		&sheets.BatchUpdateSpreadsheetRequest{Requests: requests},
 	).Context(ctx).Do()
 	return err
 }
 
-func (s *googleSheetsService) getSheetID(ctx context.Context, spreadsheetID, sheetName string) (int64, error) {
-	spreadsheet, err := s.service.Spreadsheets.Get(spreadsheetID).Context(ctx).Do()
+func (s GoogleSheets) getSheetID(ctx context.Context, spreadsheetID, sheetName string) (int64, error) {
+	spreadsheet, err := s.Spreadsheets.Get(spreadsheetID).Context(ctx).Do()
 	if err != nil {
 		return 0, fmt.Errorf("googlesheet: failed to get spreadsheet metadata: %w", err)
 	}
