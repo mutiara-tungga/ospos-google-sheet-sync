@@ -2,10 +2,10 @@ package product
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 
 	"golang-rest-api/internal/entities"
+	"golang-rest-api/internal/infrastructure/mariadb"
 )
 
 const queryFetchActiveProducts = `
@@ -29,11 +29,11 @@ ORDER BY i.item_id
 
 // Repository reads product data from the OSPOS MariaDB.
 type Repository struct {
-	db *sql.DB
+	db mariadb.IMariaDB
 }
 
-// NewRepository creates a new MariaDB product repository.
-func NewRepository(db *sql.DB) *Repository {
+// NewRepository creates a MariaDB product repository backed by the MariaDB interface.
+func NewRepository(db mariadb.IMariaDB) *Repository {
 	return &Repository{db: db}
 }
 

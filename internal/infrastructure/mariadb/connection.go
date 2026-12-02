@@ -19,8 +19,15 @@ type Config struct {
 	Database string
 }
 
+// MariaDB embeds sql.DB so its standard methods remain available and can be extended.
+type MariaDB struct {
+	*sql.DB
+}
+
+var _ IMariaDB = MariaDB{}
+
 // NewConnection opens a MariaDB connection pool and verifies it with a ping.
-func NewConnection(cfg Config) (*sql.DB, error) {
+func NewConnection(cfg Config) (MariaDB, error) {
 	dsnConfig := mysql.Config{
 		User:      cfg.User,
 		Passwd:    cfg.Password,
@@ -34,7 +41,7 @@ func NewConnection(cfg Config) (*sql.DB, error) {
 
 	db, err := sql.Open("mysql", dsn)
 	if err != nil {
-		return nil, fmt.Errorf("mariadb: failed to open connection: %w", err)
+		return MariaDB{}, fmt.Errorf("mariadb: failed to open connection: %w", err)
 	}
 
 	db.SetMaxOpenConns(5)
@@ -45,8 +52,8 @@ func NewConnection(cfg Config) (*sql.DB, error) {
 	defer cancel()
 	if err := db.PingContext(ctx); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("mariadb: failed to ping: %w", err)
+		return MariaDB{}, fmt.Errorf("mariadb: failed to ping: %w", err)
 	}
 
-	return db, nil
+	return MariaDB{DB: db}, nil
 }
