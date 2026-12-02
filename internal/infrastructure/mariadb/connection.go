@@ -1,11 +1,13 @@
 package mariadb
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
+	"net"
 	"time"
 
-	_ "github.com/go-sql-driver/mysql"
+	"github.com/go-sql-driver/mysql"
 )
 
 // Config holds the MariaDB connection parameters.
@@ -19,9 +21,16 @@ type Config struct {
 
 // NewConnection opens a MariaDB connection pool and verifies it with a ping.
 func NewConnection(cfg Config) (*sql.DB, error) {
-	dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?parseTime=true&charset=utf8mb4",
-		cfg.User, cfg.Password, cfg.Host, cfg.Port, cfg.Database,
-	)
+	dsnConfig := mysql.Config{
+		User:      cfg.User,
+		Passwd:    cfg.Password,
+		Net:       "tcp",
+		Addr:      net.JoinHostPort(cfg.Host, cfg.Port),
+		DBName:    cfg.Database,
+		ParseTime: true,
+		Params:    map[string]string{"charset": "utf8mb4"},
+	}
+	dsn := dsnConfig.FormatDSN()
 
 	db, err := sql.Open("mysql", dsn)
 	if err != nil {
@@ -32,7 +41,9 @@ func NewConnection(cfg Config) (*sql.DB, error) {
 	db.SetMaxIdleConns(2)
 	db.SetConnMaxLifetime(5 * time.Minute)
 
-	if err := db.Ping(); err != nil {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := db.PingContext(ctx); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("mariadb: failed to ping: %w", err)
 	}

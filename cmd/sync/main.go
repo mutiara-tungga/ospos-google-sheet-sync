@@ -9,10 +9,12 @@ import (
 	"time"
 
 	"golang-rest-api/config"
+	primaryScheduler "golang-rest-api/internal/adapters/primary/scheduler"
 	"golang-rest-api/internal/adapters/secondary/googlesheet"
 	mariadbProduct "golang-rest-api/internal/adapters/secondary/mariadb/product"
 	"golang-rest-api/internal/adapters/secondary/telegram"
 	"golang-rest-api/internal/infrastructure/mariadb"
+	"golang-rest-api/internal/infrastructure/periodic"
 	syncService "golang-rest-api/internal/service/sync"
 	"golang-rest-api/pkg/log"
 )
@@ -31,7 +33,10 @@ func run(ctx context.Context) error {
 	// 1. Load config
 	config.LoadEnvConfig()
 	cfg := config.Get()
-
+	interval, err := time.ParseDuration(cfg.SyncInterval)
+	if err != nil {
+		return fmt.Errorf("invalid SYNC_INTERVAL %q: %w", cfg.SyncInterval, err)
+	}
 	// 2. Init logger
 	log.InitLogger(log.LoggerMetaData{
 		LogLevel:   "",
@@ -77,34 +82,9 @@ func run(ctx context.Context) error {
 	productRepo := mariadbProduct.NewRepository(db)
 	svc := syncService.NewService(productRepo, sheetWriter, notifier)
 
-	// 7. Run initial sync on startup
-	log.Info(ctx, "Running initial sync")
-	if err := svc.SyncProducts(ctx); err != nil {
-		log.Error(ctx, "Initial sync failed", err)
-		// Continue anyway — the ticker will retry
-	}
-
-	// 8. Parse sync interval
-	interval, err := time.ParseDuration(cfg.SyncInterval)
-	if err != nil {
-		return fmt.Errorf("invalid SYNC_INTERVAL %q: %w", cfg.SyncInterval, err)
-	}
-
-	// 9. Start ticker
-	log.Info(ctx, fmt.Sprintf("Starting sync ticker every %s", interval))
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ticker.C:
-			log.Info(ctx, "Ticker fired — starting sync")
-			if err := svc.SyncProducts(ctx); err != nil {
-				log.Error(ctx, "Scheduled sync failed", err)
-			}
-		case <-ctx.Done():
-			log.Info(ctx, "Shutdown signal received — stopping sync service")
-			return nil
-		}
-	}
+	// 7. Register scheduled tasks with the periodic manager.
+	manager := periodic.NewManager()
+	syncTask := primaryScheduler.NewSyncTask(svc)
+	manager.Register("product sync", interval, syncTask.Run)
+	return manager.Run(ctx)
 }

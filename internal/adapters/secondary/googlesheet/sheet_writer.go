@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"strings"
 	"time"
 
 	"golang-rest-api/internal/entities"
@@ -97,7 +98,7 @@ func rowsEqual(a, b []interface{}) bool {
 func (w *Writer) readExistingRows(ctx context.Context) (map[int]existingRow, bool, error) {
 	resp, err := w.service.Spreadsheets.Values.Get(
 		w.spreadsheetID,
-		w.sheetName,
+		w.sheetRange(""),
 	).ValueRenderOption("UNFORMATTED_VALUE").Context(ctx).Do()
 	if err != nil {
 		return nil, false, fmt.Errorf("googlesheet: failed to read sheet: %w", err)
@@ -154,8 +155,11 @@ func toInt(v interface{}) (int, error) {
 func (w *Writer) WriteProducts(ctx context.Context, products []entities.Product) error {
 	// Ensure header exists — read current sheet
 	existing, isEmpty, err := w.readExistingRows(ctx)
-	if err != nil || isEmpty {
-		// If the sheet is empty or unreadable, do a full write (writes header + all rows)
+	if err != nil {
+		return err
+	}
+	if isEmpty {
+		// On first run, write the header and all rows.
 		return w.fullWrite(ctx, products)
 	}
 
@@ -171,7 +175,7 @@ func (w *Writer) WriteProducts(ctx context.Context, products []entities.Product)
 			if !rowsEqual(newRow, ex.data) {
 				// Update this row in place
 				rowNum := ex.rowIndex + 1 // Sheets API uses 1-based row numbers
-				cellRange := fmt.Sprintf("%s!A%d", w.sheetName, rowNum)
+				cellRange := w.sheetRange(fmt.Sprintf("A%d", rowNum))
 				updateData = append(updateData, &sheets.ValueRange{
 					Range:  cellRange,
 					Values: [][]interface{}{newRow},
@@ -213,7 +217,7 @@ func (w *Writer) WriteProducts(ctx context.Context, products []entities.Product)
 
 	// Append new rows
 	if len(newRows) > 0 {
-		appendRange := fmt.Sprintf("%s!A1", w.sheetName)
+		appendRange := w.sheetRange("A1")
 		valueRange := &sheets.ValueRange{
 			Values: newRows,
 		}
@@ -232,7 +236,7 @@ func (w *Writer) WriteProducts(ctx context.Context, products []entities.Product)
 
 // updateLastSynced writes the last sync timestamp to cells I1:J1.
 func (w *Writer) updateLastSynced(ctx context.Context) error {
-	cellRange := fmt.Sprintf("%s!I1:J1", w.sheetName)
+	cellRange := w.sheetRange("I1:J1")
 	valueRange := &sheets.ValueRange{
 		Values: [][]interface{}{
 			{"Last Synced", time.Now().Format("02-01-2006 15:04:05 MST")},
@@ -310,7 +314,7 @@ func sortDescending(a []int) {
 
 // fullWrite clears and rewrites the entire sheet (used on first run when the sheet is empty).
 func (w *Writer) fullWrite(ctx context.Context, products []entities.Product) error {
-	sheetRange := w.sheetName
+	sheetRange := w.sheetRange("")
 
 	// Clear
 	_, err := w.service.Spreadsheets.Values.Clear(
@@ -338,4 +342,13 @@ func (w *Writer) fullWrite(ctx context.Context, products []entities.Product) err
 	}
 
 	return w.updateLastSynced(ctx)
+}
+
+// sheetRange quotes the tab name so names containing spaces or apostrophes work.
+func (w *Writer) sheetRange(cells string) string {
+	title := strings.ReplaceAll(w.sheetName, "'", "''")
+	if cells == "" {
+		return "'" + title + "'"
+	}
+	return "'" + title + "'!" + cells
 }

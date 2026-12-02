@@ -12,15 +12,18 @@ const queryFetchActiveProducts = `
 SELECT
     i.item_id,
     i.name,
-    i.category,
-    i.description,
+    COALESCE(i.category, '') AS category,
+    COALESCE(i.description, '') AS description,
     i.cost_price,
     i.unit_price,
-    COALESCE(SUM(q.quantity), 0) AS quantity
+    COALESCE(q.quantity, 0) AS quantity
 FROM ospos_items i
-LEFT JOIN ospos_item_quantities q ON i.item_id = q.item_id
+LEFT JOIN (
+    SELECT item_id, SUM(quantity) AS quantity
+    FROM ospos_item_quantities
+    GROUP BY item_id
+) q ON i.item_id = q.item_id
 WHERE i.deleted = 0
-GROUP BY i.item_id
 ORDER BY i.item_id
 `
 
