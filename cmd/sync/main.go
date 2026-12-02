@@ -10,9 +10,10 @@ import (
 
 	"golang-rest-api/config"
 	primaryScheduler "golang-rest-api/internal/adapters/primary/scheduler"
-	"golang-rest-api/internal/adapters/secondary/googlesheet"
+	googleSheetProduct "golang-rest-api/internal/adapters/secondary/googlesheet/product"
 	mariadbProduct "golang-rest-api/internal/adapters/secondary/mariadb/product"
 	"golang-rest-api/internal/adapters/secondary/telegram"
+	googleSheetsInfra "golang-rest-api/internal/infrastructure/googlesheet"
 	"golang-rest-api/internal/infrastructure/mariadb"
 	"golang-rest-api/internal/infrastructure/periodic"
 	syncService "golang-rest-api/internal/service/sync"
@@ -66,8 +67,16 @@ func run(ctx context.Context) error {
 
 	// 5. Init Google Sheets writer
 	log.Info(ctx, "Initializing Google Sheets client")
-	sheetWriter, err := googlesheet.NewWriter(ctx,
+	sheetsService, err := googleSheetsInfra.NewGoogleSheetsService(ctx,
 		cfg.GSheetCredentialsFile,
+	)
+	if err != nil {
+		sheetErr := fmt.Errorf("failed to init Google Sheets writer: %w", err)
+		_ = notifier.NotifySyncError(ctx, sheetErr)
+		return sheetErr
+	}
+	sheetWriter, err := googleSheetProduct.NewWriterWithService(
+		sheetsService,
 		cfg.GSheetSpreadsheetID,
 		cfg.GSheetSheetName,
 	)
