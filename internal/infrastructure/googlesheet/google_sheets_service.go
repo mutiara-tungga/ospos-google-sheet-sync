@@ -9,27 +9,27 @@ import (
 	"google.golang.org/api/sheets/v4"
 )
 
-var _ ISheets = GoogleSheets{}
+var _ ISheets = (*GoogleSheets)(nil)
 
 // GoogleSheets embeds the generated API client and adds the operations used by adapters.
 type GoogleSheets struct {
 	*sheets.Service
 }
 
-func newGoogleSheetsService(ctx context.Context, credentialsFile string) (GoogleSheets, error) {
+func newGoogleSheetsService(ctx context.Context, credentialsFile string) (*GoogleSheets, error) {
 	service, err := sheets.NewService(ctx, option.WithCredentialsFile(credentialsFile))
 	if err != nil {
-		return GoogleSheets{}, fmt.Errorf("googlesheet: failed to create service: %w", err)
+		return nil, fmt.Errorf("googlesheet: failed to create service: %w", err)
 	}
-	return GoogleSheets{Service: service}, nil
+	return &GoogleSheets{Service: service}, nil
 }
 
 // NewGoogleSheetsService creates the Google Sheets API implementation.
-func NewGoogleSheetsService(ctx context.Context, credentialsFile string) (GoogleSheets, error) {
+func NewGoogleSheetsService(ctx context.Context, credentialsFile string) (*GoogleSheets, error) {
 	return newGoogleSheetsService(ctx, credentialsFile)
 }
 
-func (s GoogleSheets) GetValues(ctx context.Context, spreadsheetID, readRange string) ([][]interface{}, error) {
+func (s *GoogleSheets) GetValues(ctx context.Context, spreadsheetID, readRange string) ([][]interface{}, error) {
 	response, err := s.Spreadsheets.Values.Get(spreadsheetID, readRange).
 		ValueRenderOption("UNFORMATTED_VALUE").Context(ctx).Do()
 	if err != nil {
@@ -38,7 +38,7 @@ func (s GoogleSheets) GetValues(ctx context.Context, spreadsheetID, readRange st
 	return response.Values, nil
 }
 
-func (s GoogleSheets) BatchUpdateValues(ctx context.Context, spreadsheetID string, data []ValueRange) error {
+func (s *GoogleSheets) BatchUpdateValues(ctx context.Context, spreadsheetID string, data []ValueRange) error {
 	apiData := make([]*sheets.ValueRange, 0, len(data))
 	for _, valueRange := range data {
 		apiData = append(apiData, &sheets.ValueRange{
@@ -53,7 +53,7 @@ func (s GoogleSheets) BatchUpdateValues(ctx context.Context, spreadsheetID strin
 	return err
 }
 
-func (s GoogleSheets) AppendValues(ctx context.Context, spreadsheetID, appendRange string, values [][]interface{}) error {
+func (s *GoogleSheets) AppendValues(ctx context.Context, spreadsheetID, appendRange string, values [][]interface{}) error {
 	_, err := s.Spreadsheets.Values.Append(
 		spreadsheetID,
 		appendRange,
@@ -62,7 +62,7 @@ func (s GoogleSheets) AppendValues(ctx context.Context, spreadsheetID, appendRan
 	return err
 }
 
-func (s GoogleSheets) UpdateValues(ctx context.Context, spreadsheetID, writeRange string, values [][]interface{}) error {
+func (s *GoogleSheets) UpdateValues(ctx context.Context, spreadsheetID, writeRange string, values [][]interface{}) error {
 	_, err := s.Spreadsheets.Values.Update(
 		spreadsheetID,
 		writeRange,
@@ -71,7 +71,7 @@ func (s GoogleSheets) UpdateValues(ctx context.Context, spreadsheetID, writeRang
 	return err
 }
 
-func (s GoogleSheets) ClearValues(ctx context.Context, spreadsheetID, clearRange string) error {
+func (s *GoogleSheets) ClearValues(ctx context.Context, spreadsheetID, clearRange string) error {
 	_, err := s.Spreadsheets.Values.Clear(
 		spreadsheetID,
 		clearRange,
@@ -80,7 +80,7 @@ func (s GoogleSheets) ClearValues(ctx context.Context, spreadsheetID, clearRange
 	return err
 }
 
-func (s GoogleSheets) DeleteRows(ctx context.Context, spreadsheetID, sheetName string, rowIndices []int) error {
+func (s *GoogleSheets) DeleteRows(ctx context.Context, spreadsheetID, sheetName string, rowIndices []int) error {
 	if len(rowIndices) == 0 {
 		return nil
 	}
@@ -112,7 +112,7 @@ func (s GoogleSheets) DeleteRows(ctx context.Context, spreadsheetID, sheetName s
 	return err
 }
 
-func (s GoogleSheets) getSheetID(ctx context.Context, spreadsheetID, sheetName string) (int64, error) {
+func (s *GoogleSheets) getSheetID(ctx context.Context, spreadsheetID, sheetName string) (int64, error) {
 	spreadsheet, err := s.Spreadsheets.Get(spreadsheetID).Context(ctx).Do()
 	if err != nil {
 		return 0, fmt.Errorf("googlesheet: failed to get spreadsheet metadata: %w", err)
