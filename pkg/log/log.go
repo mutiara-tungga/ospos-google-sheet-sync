@@ -36,6 +36,8 @@ func InitLogger(metaData LoggerMetaData) {
 		zapConfig.EncoderConfig.EncodeTime = zapcore.RFC3339TimeEncoder
 
 		zapOptions := []zap.Option{
+			zap.AddCaller(),
+			zap.AddCallerSkip(1),
 			zap.Fields(
 				zap.String("service", metaData.Service),
 				zap.String("app_version", metaData.AppVersion),
@@ -77,6 +79,12 @@ func Info(ctx context.Context, msg string, fields ...LogField) {
 func Error(ctx context.Context, msg string, err error, fields ...LogField) {
 	// TODO: add fields
 	GetLogger().logger.Error(msg, zap.Error(err))
+}
+
+// ErrorFromCaller logs an error from a wrapper while attributing it to that
+// wrapper's caller.
+func ErrorFromCaller(ctx context.Context, msg string, err error) {
+	GetLogger().logger.WithOptions(zap.AddCallerSkip(1)).Error(msg, zap.Error(err))
 }
 
 func Fatal(ctx context.Context, msg string, err error, fields ...LogField) {

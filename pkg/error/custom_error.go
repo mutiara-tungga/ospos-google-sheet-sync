@@ -79,15 +79,14 @@ func NewCustomErrWithOriginalErr(
 }
 
 type WrapAndLogParams struct {
-	Context       context.Context
 	CustomError   CustomError
 	OriginalError error
 }
 
-// WrapAndLog adds a domain error around the original cause and logs that cause.
-func WrapAndLog(params WrapAndLogParams) CustomError {
+// WrapAndLog wraps the cause and logs it at the call site of this helper.
+func WrapAndLog(ctx context.Context, params WrapAndLogParams) CustomError {
 	wrappedErr := NewCustomErrWithOriginalErr(params.CustomError, params.OriginalError)
-	log.Error(params.Context, wrappedErr.Error(), params.OriginalError)
+	log.ErrorFromCaller(ctx, wrappedErr.Error(), params.OriginalError)
 	return wrappedErr
 }
 

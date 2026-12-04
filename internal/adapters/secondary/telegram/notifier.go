@@ -58,40 +58,38 @@ func (n *Notifier) Notify(ctx context.Context, message string) error {
 
 	jsonBody, err := json.Marshal(body)
 	if err != nil {
-		return n.logAndWrap(telegramErrorParams{ctx: ctx, message: "failed to marshal request", cause: err})
+		return pkgErr.WrapAndLog(ctx, pkgErr.WrapAndLogParams{
+			CustomError:   pkgErr.NewInternalError("telegram: failed to marshal request", "TELEGRAM_NOTIFICATION_FAILED"),
+			OriginalError: err,
+		})
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(jsonBody))
 	if err != nil {
-		return n.logAndWrap(telegramErrorParams{ctx: ctx, message: "failed to create request", cause: err})
+		return pkgErr.WrapAndLog(ctx, pkgErr.WrapAndLogParams{
+			CustomError:   pkgErr.NewInternalError("telegram: failed to create request", "TELEGRAM_NOTIFICATION_FAILED"),
+			OriginalError: err,
+		})
 	}
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := n.client.Do(req)
 	if err != nil {
-		return n.logAndWrap(telegramErrorParams{ctx: ctx, message: "failed to send message", cause: err})
+		return pkgErr.WrapAndLog(ctx, pkgErr.WrapAndLogParams{
+			CustomError:   pkgErr.NewInternalError("telegram: failed to send message", "TELEGRAM_NOTIFICATION_FAILED"),
+			OriginalError: err,
+		})
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
 		err := fmt.Errorf("unexpected status code: %d", resp.StatusCode)
-		return n.logAndWrap(telegramErrorParams{ctx: ctx, message: "send message failed", cause: err})
+		return pkgErr.WrapAndLog(ctx, pkgErr.WrapAndLogParams{
+			CustomError:   pkgErr.NewInternalError("telegram: send message failed", "TELEGRAM_NOTIFICATION_FAILED"),
+			OriginalError: err,
+		})
 	}
 
 	log.Info(ctx, "Telegram alert sent successfully")
 	return nil
-}
-
-type telegramErrorParams struct {
-	ctx     context.Context
-	message string
-	cause   error
-}
-
-func (n *Notifier) logAndWrap(params telegramErrorParams) error {
-	return pkgErr.WrapAndLog(pkgErr.WrapAndLogParams{
-		Context:       params.ctx,
-		CustomError:   pkgErr.NewInternalError("telegram: "+params.message, "TELEGRAM_NOTIFICATION_FAILED"),
-		OriginalError: params.cause,
-	})
 }

@@ -104,7 +104,10 @@ func (w *Writer) readExistingRows(ctx context.Context) (map[int]existingRow, boo
 		Range:         w.sheetRange(""),
 	})
 	if err != nil {
-		return nil, false, wrapAndLog(writerErrorParams{ctx: ctx, operation: "failed to read sheet", cause: err})
+		return nil, false, pkgErr.WrapAndLog(ctx, pkgErr.WrapAndLogParams{
+			CustomError:   pkgErr.NewInternalError("googlesheet: failed to read sheet", "GOOGLE_SHEET_READ_FAILED"),
+			OriginalError: err,
+		})
 	}
 
 	if len(values) == 0 {
@@ -226,7 +229,10 @@ func (w *Writer) updateRows(ctx context.Context, rows []rowUpdate) error {
 		Data:          values,
 	})
 	if err != nil {
-		return wrapAndLog(writerErrorParams{ctx: ctx, operation: "batch update failed", cause: err})
+		return pkgErr.WrapAndLog(ctx, pkgErr.WrapAndLogParams{
+			CustomError:   pkgErr.NewInternalError("googlesheet: batch update failed", "GOOGLE_SHEET_WRITE_FAILED"),
+			OriginalError: err,
+		})
 	}
 	return nil
 }
@@ -241,7 +247,10 @@ func (w *Writer) appendRows(ctx context.Context, rows [][]interface{}) error {
 		Values:        rows,
 	})
 	if err != nil {
-		return wrapAndLog(writerErrorParams{ctx: ctx, operation: "append failed", cause: err})
+		return pkgErr.WrapAndLog(ctx, pkgErr.WrapAndLogParams{
+			CustomError:   pkgErr.NewInternalError("googlesheet: append failed", "GOOGLE_SHEET_WRITE_FAILED"),
+			OriginalError: err,
+		})
 	}
 	return nil
 }
@@ -259,7 +268,10 @@ func (w *Writer) updateLastSynced(ctx context.Context) error {
 		Values:        values,
 	})
 	if err != nil {
-		return wrapAndLog(writerErrorParams{ctx: ctx, operation: "failed to update last synced timestamp", cause: err})
+		return pkgErr.WrapAndLog(ctx, pkgErr.WrapAndLogParams{
+			CustomError:   pkgErr.NewInternalError("googlesheet: failed to update last synced timestamp", "GOOGLE_SHEET_WRITE_FAILED"),
+			OriginalError: err,
+		})
 	}
 
 	return nil
@@ -273,7 +285,10 @@ func (w *Writer) deleteRows(ctx context.Context, rowIndices []int) error {
 		RowIndices:    rowIndices,
 	})
 	if err != nil {
-		return wrapAndLog(writerErrorParams{ctx: ctx, operation: "delete rows failed", cause: err})
+		return pkgErr.WrapAndLog(ctx, pkgErr.WrapAndLogParams{
+			CustomError:   pkgErr.NewInternalError("googlesheet: delete rows failed", "GOOGLE_SHEET_WRITE_FAILED"),
+			OriginalError: err,
+		})
 	}
 	return nil
 }
@@ -288,7 +303,10 @@ func (w *Writer) fullWrite(ctx context.Context, products []entities.Product) err
 		Range:         sheetRange,
 	})
 	if err != nil {
-		return wrapAndLog(writerErrorParams{ctx: ctx, operation: "failed to clear sheet", cause: err})
+		return pkgErr.WrapAndLog(ctx, pkgErr.WrapAndLogParams{
+			CustomError:   pkgErr.NewInternalError("googlesheet: failed to clear sheet", "GOOGLE_SHEET_WRITE_FAILED"),
+			OriginalError: err,
+		})
 	}
 
 	// Build rows: header + data
@@ -305,7 +323,10 @@ func (w *Writer) fullWrite(ctx context.Context, products []entities.Product) err
 		Values:        rows,
 	})
 	if err != nil {
-		return wrapAndLog(writerErrorParams{ctx: ctx, operation: "failed to write sheet", cause: err})
+		return pkgErr.WrapAndLog(ctx, pkgErr.WrapAndLogParams{
+			CustomError:   pkgErr.NewInternalError("googlesheet: failed to write sheet", "GOOGLE_SHEET_WRITE_FAILED"),
+			OriginalError: err,
+		})
 	}
 
 	return w.updateLastSynced(ctx)
@@ -318,18 +339,4 @@ func (w *Writer) sheetRange(cells string) string {
 		return "'" + title + "'"
 	}
 	return "'" + title + "'!" + cells
-}
-
-type writerErrorParams struct {
-	ctx       context.Context
-	operation string
-	cause     error
-}
-
-func wrapAndLog(params writerErrorParams) error {
-	return pkgErr.WrapAndLog(pkgErr.WrapAndLogParams{
-		Context:       params.ctx,
-		CustomError:   pkgErr.NewInternalError("googlesheet: "+params.operation, "GOOGLE_SHEET_WRITE_FAILED"),
-		OriginalError: params.cause,
-	})
 }

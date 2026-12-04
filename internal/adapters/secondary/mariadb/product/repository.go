@@ -41,8 +41,7 @@ func NewRepository(db mariadb.IMariaDB) *Repository {
 func (r *Repository) FetchProducts(ctx context.Context) ([]entities.Product, error) {
 	rows, err := r.db.QueryContext(ctx, queryFetchActiveProducts)
 	if err != nil {
-		wrappedErr := pkgErr.WrapAndLog(pkgErr.WrapAndLogParams{
-			Context:       ctx,
+		wrappedErr := pkgErr.WrapAndLog(ctx, pkgErr.WrapAndLogParams{
 			CustomError:   pkgErr.NewInternalError("mariadb product: query failed", "MARIADB_PRODUCT_QUERY_FAILED"),
 			OriginalError: err,
 		})
@@ -62,8 +61,7 @@ func (r *Repository) FetchProducts(ctx context.Context) ([]entities.Product, err
 			&p.UnitPrice,
 			&p.Quantity,
 		); err != nil {
-			wrappedErr := pkgErr.WrapAndLog(pkgErr.WrapAndLogParams{
-				Context:       ctx,
+			wrappedErr := pkgErr.WrapAndLog(ctx, pkgErr.WrapAndLogParams{
 				CustomError:   pkgErr.NewInternalError("mariadb product: scan failed", "MARIADB_PRODUCT_SCAN_FAILED"),
 				OriginalError: err,
 			})
@@ -73,8 +71,7 @@ func (r *Repository) FetchProducts(ctx context.Context) ([]entities.Product, err
 	}
 
 	if err := rows.Err(); err != nil {
-		wrappedErr := pkgErr.WrapAndLog(pkgErr.WrapAndLogParams{
-			Context:       ctx,
+		wrappedErr := pkgErr.WrapAndLog(ctx, pkgErr.WrapAndLogParams{
 			CustomError:   pkgErr.NewInternalError("mariadb product: rows iteration failed", "MARIADB_PRODUCT_ROWS_FAILED"),
 			OriginalError: err,
 		})

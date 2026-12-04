@@ -32,26 +32,22 @@ func main() {
 }
 
 func run(ctx context.Context) error {
-	// 1. Load config
 	config.LoadEnvConfig()
 	cfg := config.Get()
 	interval, err := time.ParseDuration(cfg.SyncInterval)
 	if err != nil {
 		return fmt.Errorf("invalid SYNC_INTERVAL %q: %w", cfg.SyncInterval, err)
 	}
-	// 2. Init logger
+
 	log.InitLogger(log.LoggerMetaData{
 		LogLevel:   "",
 		Service:    cfg.AppName + "-sync",
 		AppVersion: "v0.0.0",
 	})
 
-	// 3. Init Telegram notifier (optional — silently disabled if token/chatID empty)
 	notifier := telegram.NewNotifier(cfg.TelegramBotToken, cfg.TelegramChatID)
 
-	// 4. Connect to MariaDB
-	log.Info(ctx, "Connecting to MariaDB")
-	db, err := mariadb.NewConnection(mariadb.Config{
+	db, err := connectMariaDB(ctx, mariadb.Config{
 		Host:            cfg.MariaDBHost,
 		Port:            cfg.MariaDBPort,
 		User:            cfg.MariaDBUser,
@@ -62,45 +58,21 @@ func run(ctx context.Context) error {
 		ConnMaxLifetime: cfg.MariaDBConnMaxLifetime,
 	})
 	if err != nil {
-		connErr := pkgErr.WrapAndLog(pkgErr.WrapAndLogParams{
-			Context:       ctx,
-			CustomError:   pkgErr.NewInternalError("failed to connect to MariaDB", "MARIADB_CONNECT_FAILED"),
-			OriginalError: err,
-		})
-		notifyStartupFailure(ctx, notifier, connErr)
-		return connErr
-	}
-	defer db.Close()
-	log.Info(ctx, "Connected to MariaDB")
-
-	// 5. Init Google Sheets writer
-	log.Info(ctx, "Initializing Google Sheets client")
-	sheetsService, err := googleSheetsInfra.NewGoogleSheetsService(ctx,
-		cfg.GSheetCredentialsFile,
-	)
-	if err != nil {
-		sheetErr := pkgErr.WrapAndLog(pkgErr.WrapAndLogParams{
-			Context:       ctx,
-			CustomError:   pkgErr.NewInternalError("failed to initialize Google Sheets client", "GOOGLE_SHEETS_INIT_FAILED"),
-			OriginalError: err,
-		})
-		notifyStartupFailure(ctx, notifier, sheetErr)
-		return sheetErr
-	}
-	sheetWriter, err := googleSheetProduct.NewWriterWithService(
-		googleSheetProduct.WriterConfig{
-			Service:       sheetsService,
-			SpreadsheetID: cfg.GSheetSpreadsheetID,
-			SheetName:     cfg.GSheetSheetName,
-		},
-	)
-	if err != nil {
-		notifyStartupFailure(ctx, notifier, err)
+		notifyStartupFailure(ctx, startupFailureParams{notifier: notifier, err: err})
 		return err
 	}
-	log.Info(ctx, "Google Sheets client ready")
+	defer db.Close()
 
-	// 6. Wire service
+	sheetWriter, err := newSheetWriter(ctx, sheetWriterConfig{
+		CredentialsFile: cfg.GSheetCredentialsFile,
+		SpreadsheetID:   cfg.GSheetSpreadsheetID,
+		SheetName:       cfg.GSheetSheetName,
+	})
+	if err != nil {
+		notifyStartupFailure(ctx, startupFailureParams{notifier: notifier, err: err})
+		return err
+	}
+
 	productRepo := mariadbProduct.NewRepository(db)
 	svc := syncService.NewService(syncService.Dependencies{
 		Products: productRepo,
@@ -108,15 +80,61 @@ func run(ctx context.Context) error {
 		Notifier: notifier,
 	})
 
-	// 7. Register scheduled tasks with the periodic manager.
 	manager := periodic.NewManager()
 	syncTask := primaryScheduler.NewSyncTask(svc)
 	manager.Register(periodic.Job{Name: "product sync", Interval: interval, Task: syncTask.Run})
 	return manager.Run(ctx)
 }
 
-func notifyStartupFailure(ctx context.Context, notifier *telegram.Notifier, startupErr error) {
-	if err := notifier.Notify(ctx, fmt.Sprintf("Application startup failed: %v", startupErr)); err != nil {
+func connectMariaDB(ctx context.Context, cfg mariadb.Config) (mariadb.MariaDB, error) {
+	log.Info(ctx, "Connecting to MariaDB")
+	db, err := mariadb.NewConnection(cfg)
+	if err != nil {
+		return mariadb.MariaDB{}, pkgErr.WrapAndLog(ctx, pkgErr.WrapAndLogParams{
+			CustomError:   pkgErr.NewInternalError("failed to connect to MariaDB", "MARIADB_CONNECT_FAILED"),
+			OriginalError: err,
+		})
+	}
+	log.Info(ctx, "Connected to MariaDB")
+	return db, nil
+}
+
+type sheetWriterConfig struct {
+	CredentialsFile string
+	SpreadsheetID   string
+	SheetName       string
+}
+
+func newSheetWriter(ctx context.Context, cfg sheetWriterConfig) (*googleSheetProduct.Writer, error) {
+	log.Info(ctx, "Initializing Google Sheets client")
+	sheetsService, err := googleSheetsInfra.NewGoogleSheetsService(ctx, cfg.CredentialsFile)
+	if err != nil {
+		return nil, pkgErr.WrapAndLog(ctx, pkgErr.WrapAndLogParams{
+			CustomError:   pkgErr.NewInternalError("failed to initialize Google Sheets client", "GOOGLE_SHEETS_INIT_FAILED"),
+			OriginalError: err,
+		})
+	}
+
+	sheetWriter, err := googleSheetProduct.NewWriterWithService(googleSheetProduct.WriterConfig{
+		Service:       sheetsService,
+		SpreadsheetID: cfg.SpreadsheetID,
+		SheetName:     cfg.SheetName,
+	})
+	if err != nil {
+		return nil, err
+	}
+	log.Info(ctx, "Google Sheets client ready")
+	return sheetWriter, nil
+}
+
+type startupFailureParams struct {
+	notifier *telegram.Notifier
+	err      error
+}
+
+func notifyStartupFailure(ctx context.Context, params startupFailureParams) {
+	message := fmt.Sprintf("Application startup failed: %v", pkgErr.OriginalError(params.err))
+	if err := params.notifier.Notify(ctx, message); err != nil {
 		log.Error(ctx, "Failed to send startup failure notification", err)
 	}
 }
