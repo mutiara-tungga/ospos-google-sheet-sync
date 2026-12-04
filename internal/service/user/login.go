@@ -9,8 +9,8 @@ func (s *Service) Login(ctx context.Context, cmd LoginCommand) (TokenPair, error
 	if err != nil {
 		return TokenPair{}, err
 	}
-	if !s.passwords.Matches(ctx, cmd.Password, u.Password) {
+	if !s.passwords.Matches(ctx, PasswordMatch{Password: cmd.Password, Hash: u.Password}) {
 		return TokenPair{}, ErrWrongPassword
 	}
-	return s.tokens.Issue(ctx, u.ID, u.Username)
+	return s.tokens.Issue(ctx, TokenIssueRequest{UserID: u.ID, Username: u.Username})
 }

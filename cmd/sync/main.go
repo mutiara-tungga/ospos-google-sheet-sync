@@ -76,9 +76,11 @@ func run(ctx context.Context) error {
 		return sheetErr
 	}
 	sheetWriter, err := googleSheetProduct.NewWriterWithService(
-		sheetsService,
-		cfg.GSheetSpreadsheetID,
-		cfg.GSheetSheetName,
+		googleSheetProduct.WriterConfig{
+			Service:       sheetsService,
+			SpreadsheetID: cfg.GSheetSpreadsheetID,
+			SheetName:     cfg.GSheetSheetName,
+		},
 	)
 	if err != nil {
 		sheetErr := fmt.Errorf("failed to init Google Sheets writer: %w", err)
@@ -89,11 +91,15 @@ func run(ctx context.Context) error {
 
 	// 6. Wire service
 	productRepo := mariadbProduct.NewRepository(db)
-	svc := syncService.NewService(productRepo, sheetWriter, notifier)
+	svc := syncService.NewService(syncService.Dependencies{
+		Products: productRepo,
+		Sheet:    sheetWriter,
+		Notifier: notifier,
+	})
 
 	// 7. Register scheduled tasks with the periodic manager.
 	manager := periodic.NewManager()
 	syncTask := primaryScheduler.NewSyncTask(svc)
-	manager.Register("product sync", interval, syncTask.Run)
+	manager.Register(periodic.Job{Name: "product sync", Interval: interval, Task: syncTask.Run})
 	return manager.Run(ctx)
 }

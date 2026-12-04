@@ -38,7 +38,9 @@ func (h UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := validator.Validate.StructCtx(ctx, req); err != nil {
-		writeError(w, mapUserError(pkgErr.NewCustomError(fmt.Sprintf("payload not valid: %s", err), "PAYLOAD_NOT_VALID", http.StatusBadRequest)))
+		writeError(w, mapUserError(pkgErr.NewCustomError(pkgErr.CustomErrorParams{
+			Message: fmt.Sprintf("payload not valid: %s", err), ErrorCode: "PAYLOAD_NOT_VALID", StatusCode: http.StatusBadRequest,
+		})))
 		return
 	}
 	tokens, err := h.useCases.Login(ctx, service.LoginCommand{Username: req.Username, Password: req.Password})
@@ -49,7 +51,10 @@ func (h UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	http.SetCookie(w, &http.Cookie{Name: AccessTokenCookieName, Value: tokens.AccessToken, Expires: tokens.ExpiresAt, HttpOnly: true})
 	http.SetCookie(w, &http.Cookie{Name: RefreshTokenCookieName, Value: tokens.RefreshToken, Expires: tokens.RefreshTokenExpiresAt, HttpOnly: true})
-	if err := writeMessage(w, http.StatusOK, "login success"); err != nil {
+	if err := writeMessage(w, SuccessResponse{
+		HTTPStatus: http.StatusOK,
+		Message:    "login success",
+	}); err != nil {
 		writeError(w, err)
 	}
 }

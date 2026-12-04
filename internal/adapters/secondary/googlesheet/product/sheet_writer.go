@@ -19,16 +19,22 @@ type Writer struct {
 	sheetName     string
 }
 
+type WriterConfig struct {
+	Service       googlesheet.ISheets
+	SpreadsheetID string
+	SheetName     string
+}
+
 // NewWriterWithService creates a writer using an injected Sheets service.
 // It can be used to provide a mock implementation in tests.
-func NewWriterWithService(service googlesheet.ISheets, spreadsheetID, sheetName string) (*Writer, error) {
-	if service == nil {
+func NewWriterWithService(config WriterConfig) (*Writer, error) {
+	if config.Service == nil {
 		return nil, fmt.Errorf("googlesheet: sheets service must not be nil")
 	}
 	return &Writer{
-		service:       service,
-		spreadsheetID: spreadsheetID,
-		sheetName:     sheetName,
+		service:       config.Service,
+		spreadsheetID: config.SpreadsheetID,
+		sheetName:     config.SheetName,
 	}, nil
 }
 
@@ -92,7 +98,10 @@ func rowsEqual(a, b []interface{}) bool {
 // plus a boolean indicating whether the sheet is completely empty.
 // Row index is 0-based (row 0 = header, row 1 = first data row).
 func (w *Writer) readExistingRows(ctx context.Context) (map[int]existingRow, bool, error) {
-	values, err := w.service.GetValues(ctx, w.spreadsheetID, w.sheetRange(""))
+	values, err := w.service.GetValues(ctx, googlesheet.ReadValuesRequest{
+		SpreadsheetID: w.spreadsheetID,
+		Range:         w.sheetRange(""),
+	})
 	if err != nil {
 		return nil, false, fmt.Errorf("googlesheet: failed to read sheet: %w", err)
 	}
@@ -211,7 +220,10 @@ func (w *Writer) updateRows(ctx context.Context, rows []rowUpdate) error {
 			Values: [][]interface{}{row.values},
 		})
 	}
-	err := w.service.BatchUpdateValues(ctx, w.spreadsheetID, values)
+	err := w.service.BatchUpdateValues(ctx, googlesheet.BatchUpdateValuesRequest{
+		SpreadsheetID: w.spreadsheetID,
+		Data:          values,
+	})
 	if err != nil {
 		return fmt.Errorf("googlesheet: batch update failed: %w", err)
 	}
@@ -222,7 +234,11 @@ func (w *Writer) appendRows(ctx context.Context, rows [][]interface{}) error {
 	if len(rows) == 0 {
 		return nil
 	}
-	err := w.service.AppendValues(ctx, w.spreadsheetID, w.sheetRange("A1"), rows)
+	err := w.service.AppendValues(ctx, googlesheet.AppendValuesRequest{
+		SpreadsheetID: w.spreadsheetID,
+		Range:         w.sheetRange("A1"),
+		Values:        rows,
+	})
 	if err != nil {
 		return fmt.Errorf("googlesheet: append failed: %w", err)
 	}
@@ -236,7 +252,11 @@ func (w *Writer) updateLastSynced(ctx context.Context) error {
 		{"Last Synced", time.Now().Format("02-01-2006 15:04:05 MST")},
 	}
 
-	err := w.service.UpdateValues(ctx, w.spreadsheetID, cellRange, values)
+	err := w.service.UpdateValues(ctx, googlesheet.UpdateValuesRequest{
+		SpreadsheetID: w.spreadsheetID,
+		Range:         cellRange,
+		Values:        values,
+	})
 	if err != nil {
 		return fmt.Errorf("googlesheet: failed to update last synced timestamp: %w", err)
 	}
@@ -246,7 +266,11 @@ func (w *Writer) updateLastSynced(ctx context.Context) error {
 
 // Rows are deleted from bottom to top to avoid index shifting.
 func (w *Writer) deleteRows(ctx context.Context, rowIndices []int) error {
-	return w.service.DeleteRows(ctx, w.spreadsheetID, w.sheetName, rowIndices)
+	return w.service.DeleteRows(ctx, googlesheet.DeleteRowsRequest{
+		SpreadsheetID: w.spreadsheetID,
+		SheetName:     w.sheetName,
+		RowIndices:    rowIndices,
+	})
 }
 
 // fullWrite clears and rewrites the entire sheet (used on first run when the sheet is empty).
@@ -254,7 +278,10 @@ func (w *Writer) fullWrite(ctx context.Context, products []entities.Product) err
 	sheetRange := w.sheetRange("")
 
 	// Clear
-	err := w.service.ClearValues(ctx, w.spreadsheetID, sheetRange)
+	err := w.service.ClearValues(ctx, googlesheet.ClearValuesRequest{
+		SpreadsheetID: w.spreadsheetID,
+		Range:         sheetRange,
+	})
 	if err != nil {
 		return fmt.Errorf("googlesheet: failed to clear sheet: %w", err)
 	}
@@ -267,7 +294,11 @@ func (w *Writer) fullWrite(ctx context.Context, products []entities.Product) err
 	}
 
 	// Write
-	err = w.service.UpdateValues(ctx, w.spreadsheetID, sheetRange, rows)
+	err = w.service.UpdateValues(ctx, googlesheet.UpdateValuesRequest{
+		SpreadsheetID: w.spreadsheetID,
+		Range:         sheetRange,
+		Values:        rows,
+	})
 	if err != nil {
 		return fmt.Errorf("googlesheet: failed to write sheet: %w", err)
 	}

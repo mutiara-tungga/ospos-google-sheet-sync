@@ -12,7 +12,11 @@ import (
 
 func (r *Repository) get(ctx context.Context, query, arg string) (entities.User, error) {
 	var row userRow
-	if err := r.db.Get(ctx, &row, query, arg); err == nil {
+	if err := r.db.Get(ctx, database.ScanRequest{
+		Destination: &row,
+		Query:       query,
+		Args:        []any{arg},
+	}); err == nil {
 		return entities.User{ID: row.ID, Name: row.Name, Username: row.Username, Phone: row.Phone, Password: row.Password}, nil
 	} else if err == database.RecordNotFound {
 		return entities.User{}, service.ErrNotFound

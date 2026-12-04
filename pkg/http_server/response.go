@@ -21,12 +21,17 @@ type ErrorResponse struct {
 	ErrorCode  string `json:"error_code"`
 }
 
-func WriteSuccess(w http.ResponseWriter, status int, message string, data any) error {
-	return WriteJSON(w, status, SuccessResponse{HTTPStatus: status, Message: message, Data: data})
+type JSONResponse struct {
+	HTTPStatus int
+	Value      any
 }
 
-func WriteMessage(w http.ResponseWriter, status int, message string) error {
-	return WriteJSON(w, status, SuccessResponse{HTTPStatus: status, Message: message})
+func WriteSuccess(w http.ResponseWriter, response SuccessResponse) error {
+	return WriteJSON(w, JSONResponse{HTTPStatus: response.HTTPStatus, Value: response})
+}
+
+func WriteMessage(w http.ResponseWriter, response SuccessResponse) error {
+	return WriteJSON(w, JSONResponse{HTTPStatus: response.HTTPStatus, Value: response})
 }
 
 func WriteError(w http.ResponseWriter, err error) {
@@ -35,13 +40,13 @@ func WriteError(w http.ResponseWriter, err error) {
 	if errors.As(err, &custom) {
 		resp.ErrorCode, resp.HTTPStatus = custom.GetErrorCode(), custom.GetStatusCode()
 	}
-	_ = WriteJSON(w, resp.HTTPStatus, resp)
+	_ = WriteJSON(w, JSONResponse{HTTPStatus: resp.HTTPStatus, Value: resp})
 }
 
-func WriteJSON(w http.ResponseWriter, status int, value any) error {
+func WriteJSON(w http.ResponseWriter, response JSONResponse) error {
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	return json.NewEncoder(w).Encode(value)
+	w.WriteHeader(response.HTTPStatus)
+	return json.NewEncoder(w).Encode(response.Value)
 }
 
 func DecodeJSON(r *http.Request, dst any) error {

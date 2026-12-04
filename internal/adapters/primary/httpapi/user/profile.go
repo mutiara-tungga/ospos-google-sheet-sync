@@ -29,7 +29,11 @@ func (h UserHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		writeError(w, mapUserError(err))
 		return
 	}
-	if err := writeSuccess(w, http.StatusOK, "success get profile", profile); err != nil {
+	if err := writeSuccess(w, SuccessResponse{
+		HTTPStatus: http.StatusOK,
+		Message:    "success get profile",
+		Data:       profile,
+	}); err != nil {
 		writeError(w, err)
 	}
 }

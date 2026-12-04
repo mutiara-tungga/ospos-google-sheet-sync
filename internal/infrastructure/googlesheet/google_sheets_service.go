@@ -29,8 +29,8 @@ func NewGoogleSheetsService(ctx context.Context, credentialsFile string) (*Googl
 	return newGoogleSheetsService(ctx, credentialsFile)
 }
 
-func (s *GoogleSheets) GetValues(ctx context.Context, spreadsheetID, readRange string) ([][]interface{}, error) {
-	response, err := s.Spreadsheets.Values.Get(spreadsheetID, readRange).
+func (s *GoogleSheets) GetValues(ctx context.Context, request ReadValuesRequest) ([][]interface{}, error) {
+	response, err := s.Spreadsheets.Values.Get(request.SpreadsheetID, request.Range).
 		ValueRenderOption("UNFORMATTED_VALUE").Context(ctx).Do()
 	if err != nil {
 		return nil, err
@@ -38,61 +38,61 @@ func (s *GoogleSheets) GetValues(ctx context.Context, spreadsheetID, readRange s
 	return response.Values, nil
 }
 
-func (s *GoogleSheets) BatchUpdateValues(ctx context.Context, spreadsheetID string, data []ValueRange) error {
-	apiData := make([]*sheets.ValueRange, 0, len(data))
-	for _, valueRange := range data {
+func (s *GoogleSheets) BatchUpdateValues(ctx context.Context, request BatchUpdateValuesRequest) error {
+	apiData := make([]*sheets.ValueRange, 0, len(request.Data))
+	for _, valueRange := range request.Data {
 		apiData = append(apiData, &sheets.ValueRange{
 			Range:  valueRange.Range,
 			Values: valueRange.Values,
 		})
 	}
 	_, err := s.Spreadsheets.Values.BatchUpdate(
-		spreadsheetID,
+		request.SpreadsheetID,
 		&sheets.BatchUpdateValuesRequest{ValueInputOption: "RAW", Data: apiData},
 	).Context(ctx).Do()
 	return err
 }
 
-func (s *GoogleSheets) AppendValues(ctx context.Context, spreadsheetID, appendRange string, values [][]interface{}) error {
+func (s *GoogleSheets) AppendValues(ctx context.Context, request AppendValuesRequest) error {
 	_, err := s.Spreadsheets.Values.Append(
-		spreadsheetID,
-		appendRange,
-		&sheets.ValueRange{Values: values},
+		request.SpreadsheetID,
+		request.Range,
+		&sheets.ValueRange{Values: request.Values},
 	).ValueInputOption("RAW").InsertDataOption("INSERT_ROWS").Context(ctx).Do()
 	return err
 }
 
-func (s *GoogleSheets) UpdateValues(ctx context.Context, spreadsheetID, writeRange string, values [][]interface{}) error {
+func (s *GoogleSheets) UpdateValues(ctx context.Context, request UpdateValuesRequest) error {
 	_, err := s.Spreadsheets.Values.Update(
-		spreadsheetID,
-		writeRange,
-		&sheets.ValueRange{Values: values},
+		request.SpreadsheetID,
+		request.Range,
+		&sheets.ValueRange{Values: request.Values},
 	).ValueInputOption("RAW").Context(ctx).Do()
 	return err
 }
 
-func (s *GoogleSheets) ClearValues(ctx context.Context, spreadsheetID, clearRange string) error {
+func (s *GoogleSheets) ClearValues(ctx context.Context, request ClearValuesRequest) error {
 	_, err := s.Spreadsheets.Values.Clear(
-		spreadsheetID,
-		clearRange,
+		request.SpreadsheetID,
+		request.Range,
 		&sheets.ClearValuesRequest{},
 	).Context(ctx).Do()
 	return err
 }
 
-func (s *GoogleSheets) DeleteRows(ctx context.Context, spreadsheetID, sheetName string, rowIndices []int) error {
-	if len(rowIndices) == 0 {
+func (s *GoogleSheets) DeleteRows(ctx context.Context, request DeleteRowsRequest) error {
+	if len(request.RowIndices) == 0 {
 		return nil
 	}
 
-	sheetID, err := s.getSheetID(ctx, spreadsheetID, sheetName)
+	sheetID, err := s.getSheetID(ctx, request.SpreadsheetID, request.SheetName)
 	if err != nil {
 		return err
 	}
 
-	sort.Sort(sort.Reverse(sort.IntSlice(rowIndices)))
-	requests := make([]*sheets.Request, 0, len(rowIndices))
-	for _, index := range rowIndices {
+	sort.Sort(sort.Reverse(sort.IntSlice(request.RowIndices)))
+	requests := make([]*sheets.Request, 0, len(request.RowIndices))
+	for _, index := range request.RowIndices {
 		requests = append(requests, &sheets.Request{
 			DeleteDimension: &sheets.DeleteDimensionRequest{
 				Range: &sheets.DimensionRange{
@@ -106,7 +106,7 @@ func (s *GoogleSheets) DeleteRows(ctx context.Context, spreadsheetID, sheetName 
 	}
 
 	_, err = s.Spreadsheets.BatchUpdate(
-		spreadsheetID,
+		request.SpreadsheetID,
 		&sheets.BatchUpdateSpreadsheetRequest{Requests: requests},
 	).Context(ctx).Do()
 	return err

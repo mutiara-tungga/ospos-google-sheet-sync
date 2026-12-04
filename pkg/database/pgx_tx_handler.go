@@ -9,7 +9,9 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-var errTransaction = pkgErr.NewCustomError("database transaction failed", "DATABASE_TRANSACTION_FAILED", http.StatusInternalServerError)
+var errTransaction = pkgErr.NewCustomError(pkgErr.CustomErrorParams{
+	Message: "database transaction failed", ErrorCode: "DATABASE_TRANSACTION_FAILED", StatusCode: http.StatusInternalServerError,
+})
 
 type PgxTxFn func(context.Context, pgx.Tx) error
 

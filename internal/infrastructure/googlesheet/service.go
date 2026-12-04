@@ -9,12 +9,45 @@ type ValueRange struct {
 	Values [][]interface{}
 }
 
+type ReadValuesRequest struct {
+	SpreadsheetID string
+	Range         string
+}
+
+type BatchUpdateValuesRequest struct {
+	SpreadsheetID string
+	Data          []ValueRange
+}
+
+type AppendValuesRequest struct {
+	SpreadsheetID string
+	Range         string
+	Values        [][]interface{}
+}
+
+type UpdateValuesRequest struct {
+	SpreadsheetID string
+	Range         string
+	Values        [][]interface{}
+}
+
+type ClearValuesRequest struct {
+	SpreadsheetID string
+	Range         string
+}
+
+type DeleteRowsRequest struct {
+	SpreadsheetID string
+	SheetName     string
+	RowIndices    []int
+}
+
 // ISheets is the subset of Google Sheets operations used by the product writer.
 type ISheets interface {
-	GetValues(ctx context.Context, spreadsheetID, readRange string) ([][]interface{}, error)
-	BatchUpdateValues(ctx context.Context, spreadsheetID string, data []ValueRange) error
-	AppendValues(ctx context.Context, spreadsheetID, appendRange string, values [][]interface{}) error
-	UpdateValues(ctx context.Context, spreadsheetID, writeRange string, values [][]interface{}) error
-	ClearValues(ctx context.Context, spreadsheetID, clearRange string) error
-	DeleteRows(ctx context.Context, spreadsheetID, sheetName string, rowIndices []int) error
+	GetValues(ctx context.Context, request ReadValuesRequest) ([][]interface{}, error)
+	BatchUpdateValues(ctx context.Context, request BatchUpdateValuesRequest) error
+	AppendValues(ctx context.Context, request AppendValuesRequest) error
+	UpdateValues(ctx context.Context, request UpdateValuesRequest) error
+	ClearValues(ctx context.Context, request ClearValuesRequest) error
+	DeleteRows(ctx context.Context, request DeleteRowsRequest) error
 }

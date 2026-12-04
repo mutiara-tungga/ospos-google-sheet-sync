@@ -13,15 +13,16 @@ import (
 // Task runs one unit of work.
 type Task func(context.Context) error
 
-type job struct {
-	name     string
-	interval time.Duration
-	task     Task
+// Job describes a task and the interval at which it should run.
+type Job struct {
+	Name     string
+	Interval time.Duration
+	Task     Task
 }
 
 // Manager coordinates multiple periodic jobs.
 type Manager struct {
-	jobs []job
+	jobs []Job
 }
 
 // NewManager creates an empty periodic job manager.
@@ -30,8 +31,8 @@ func NewManager() *Manager {
 }
 
 // Register adds a job. Interval and task validation is performed by Run.
-func (m *Manager) Register(name string, interval time.Duration, task Task) {
-	m.jobs = append(m.jobs, job{name: name, interval: interval, task: task})
+func (m *Manager) Register(job Job) {
+	m.jobs = append(m.jobs, job)
 }
 
 // Run validates and starts every registered job until ctx is canceled.
@@ -42,18 +43,18 @@ func (m *Manager) Run(ctx context.Context) error {
 		return fmt.Errorf("periodic: no jobs registered")
 	}
 	for _, job := range m.jobs {
-		if job.interval <= 0 {
-			return fmt.Errorf("periodic: job %q interval must be greater than zero", job.name)
+		if job.Interval <= 0 {
+			return fmt.Errorf("periodic: job %q interval must be greater than zero", job.Name)
 		}
-		if job.task == nil {
-			return fmt.Errorf("periodic: job %q task must not be nil", job.name)
+		if job.Task == nil {
+			return fmt.Errorf("periodic: job %q task must not be nil", job.Name)
 		}
 	}
 
 	var workers sync.WaitGroup
 	for _, registeredJob := range m.jobs {
 		workers.Add(1)
-		go func(job job) {
+		go func(job Job) {
 			defer workers.Done()
 			runJob(ctx, job)
 		}(registeredJob)
@@ -65,20 +66,20 @@ func (m *Manager) Run(ctx context.Context) error {
 	return nil
 }
 
-func runJob(ctx context.Context, job job) {
+func runJob(ctx context.Context, job Job) {
 	if ctx.Err() != nil {
 		return
 	}
-	ticker := time.NewTicker(job.interval)
+	ticker := time.NewTicker(job.Interval)
 	defer ticker.Stop()
 
 	run := func() {
-		if err := job.task(ctx); err != nil {
-			log.Error(ctx, fmt.Sprintf("Periodic job %q failed; retrying on the next interval", job.name), err)
+		if err := job.Task(ctx); err != nil {
+			log.Error(ctx, fmt.Sprintf("Periodic job %q failed; retrying on the next interval", job.Name), err)
 		}
 	}
 
-	log.Info(ctx, fmt.Sprintf("Starting periodic job %q", job.name))
+	log.Info(ctx, fmt.Sprintf("Starting periodic job %q", job.Name))
 	run()
 	for {
 		select {

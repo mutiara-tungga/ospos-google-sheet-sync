@@ -40,7 +40,11 @@ func (h UserHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 		writeError(w, mapUserError(err))
 		return
 	}
-	if err := writeSuccess(w, http.StatusCreated, "user created", result); err != nil {
+	if err := writeSuccess(w, SuccessResponse{
+		HTTPStatus: http.StatusCreated,
+		Message:    "user created",
+		Data:       result,
+	}); err != nil {
 		writeError(w, err)
 	}
 }

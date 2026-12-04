@@ -18,12 +18,18 @@ type Service struct {
 	notifier Notifier
 }
 
+type Dependencies struct {
+	Products ProductRepository
+	Sheet    SheetWriter
+	Notifier Notifier
+}
+
 // NewService creates a new sync service.
-func NewService(products ProductRepository, sheet SheetWriter, notifier Notifier) *Service {
+func NewService(dependencies Dependencies) *Service {
 	return &Service{
-		products: products,
-		sheet:    sheet,
-		notifier: notifier,
+		products: dependencies.Products,
+		sheet:    dependencies.Sheet,
+		notifier: dependencies.Notifier,
 	}
 }
 

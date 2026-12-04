@@ -11,6 +11,12 @@ type CustomError struct {
 	originalError error
 }
 
+type CustomErrorParams struct {
+	Message    string
+	ErrorCode  string
+	StatusCode int
+}
+
 func (err CustomError) Error() string {
 	return err.message
 }
@@ -27,16 +33,12 @@ func (err CustomError) GetErrorCode() string {
 	return err.errorCode
 }
 
-func NewCustomError(
-	message string,
-	errorCode string,
-	statusCode int,
-) CustomError {
+func NewCustomError(params CustomErrorParams) CustomError {
 	return CustomError{
-		message:       message,
-		statusCode:    statusCode,
-		errorCode:     errorCode,
-		originalError: fmt.Errorf("error: %s, code: %s, status code: %d", message, errorCode, statusCode),
+		message:       params.Message,
+		statusCode:    params.StatusCode,
+		errorCode:     params.ErrorCode,
+		originalError: fmt.Errorf("error: %s, code: %s, status code: %d", params.Message, params.ErrorCode, params.StatusCode),
 	}
 }
 
