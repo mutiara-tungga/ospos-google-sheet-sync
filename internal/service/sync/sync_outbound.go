@@ -16,7 +16,7 @@ type SheetWriter interface {
 	WriteProducts(ctx context.Context, products []entities.Product) error
 }
 
-// Notifier is the outbound port for sending failure alerts.
+// Notifier is the outbound port for sending messages.
 type Notifier interface {
-	NotifySyncError(ctx context.Context, syncErr error) error
+	Notify(ctx context.Context, message string) error
 }

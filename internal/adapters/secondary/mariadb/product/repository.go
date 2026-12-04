@@ -2,10 +2,10 @@ package product
 
 import (
 	"context"
-	"fmt"
 
 	"golang-rest-api/internal/entities"
 	"golang-rest-api/internal/infrastructure/mariadb"
+	pkgErr "golang-rest-api/pkg/error"
 )
 
 const queryFetchActiveProducts = `
@@ -41,7 +41,12 @@ func NewRepository(db mariadb.IMariaDB) *Repository {
 func (r *Repository) FetchProducts(ctx context.Context) ([]entities.Product, error) {
 	rows, err := r.db.QueryContext(ctx, queryFetchActiveProducts)
 	if err != nil {
-		return nil, fmt.Errorf("mariadb product: query failed: %w", err)
+		wrappedErr := pkgErr.WrapAndLog(pkgErr.WrapAndLogParams{
+			Context:       ctx,
+			CustomError:   pkgErr.NewInternalError("mariadb product: query failed", "MARIADB_PRODUCT_QUERY_FAILED"),
+			OriginalError: err,
+		})
+		return nil, wrappedErr
 	}
 	defer rows.Close()
 
@@ -57,13 +62,23 @@ func (r *Repository) FetchProducts(ctx context.Context) ([]entities.Product, err
 			&p.UnitPrice,
 			&p.Quantity,
 		); err != nil {
-			return nil, fmt.Errorf("mariadb product: scan failed: %w", err)
+			wrappedErr := pkgErr.WrapAndLog(pkgErr.WrapAndLogParams{
+				Context:       ctx,
+				CustomError:   pkgErr.NewInternalError("mariadb product: scan failed", "MARIADB_PRODUCT_SCAN_FAILED"),
+				OriginalError: err,
+			})
+			return nil, wrappedErr
 		}
 		products = append(products, p)
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("mariadb product: rows iteration error: %w", err)
+		wrappedErr := pkgErr.WrapAndLog(pkgErr.WrapAndLogParams{
+			Context:       ctx,
+			CustomError:   pkgErr.NewInternalError("mariadb product: rows iteration failed", "MARIADB_PRODUCT_ROWS_FAILED"),
+			OriginalError: err,
+		})
+		return nil, wrappedErr
 	}
 
 	return products, nil

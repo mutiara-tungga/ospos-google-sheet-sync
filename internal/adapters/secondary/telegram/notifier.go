@@ -5,10 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"html"
 	"net/http"
 	"time"
 
+	pkgErr "golang-rest-api/pkg/error"
 	"golang-rest-api/pkg/log"
 )
 
@@ -38,9 +38,8 @@ func (n *Notifier) Enabled() bool {
 }
 
 type sendMessageRequest struct {
-	ChatID    string `json:"chat_id"`
-	Text      string `json:"text"`
-	ParseMode string `json:"parse_mode"`
+	ChatID string `json:"chat_id"`
+	Text   string `json:"text"`
 }
 
 // Notify sends an alert message to the configured Telegram chat.
@@ -53,45 +52,46 @@ func (n *Notifier) Notify(ctx context.Context, message string) error {
 	url := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", n.botToken)
 
 	body := sendMessageRequest{
-		ChatID:    n.chatID,
-		Text:      message,
-		ParseMode: "HTML",
+		ChatID: n.chatID,
+		Text:   message,
 	}
 
 	jsonBody, err := json.Marshal(body)
 	if err != nil {
-		return fmt.Errorf("telegram: failed to marshal request: %w", err)
+		return n.logAndWrap(telegramErrorParams{ctx: ctx, message: "failed to marshal request", cause: err})
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(jsonBody))
 	if err != nil {
-		return fmt.Errorf("telegram: failed to create request: %w", err)
+		return n.logAndWrap(telegramErrorParams{ctx: ctx, message: "failed to create request", cause: err})
 	}
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := n.client.Do(req)
 	if err != nil {
-		return fmt.Errorf("telegram: failed to send message: %w", err)
+		return n.logAndWrap(telegramErrorParams{ctx: ctx, message: "failed to send message", cause: err})
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("telegram: unexpected status code: %d", resp.StatusCode)
+		err := fmt.Errorf("unexpected status code: %d", resp.StatusCode)
+		return n.logAndWrap(telegramErrorParams{ctx: ctx, message: "send message failed", cause: err})
 	}
 
 	log.Info(ctx, "Telegram alert sent successfully")
 	return nil
 }
 
-// NotifySyncError sends a formatted sync failure alert.
-func (n *Notifier) NotifySyncError(ctx context.Context, syncErr error) error {
-	msg := fmt.Sprintf(
-		"🚨 <b>OSPOS Sync Failed</b>\n\n"+
-			"<b>Time:</b> %s\n"+
-			"<b>Error:</b> %s\n\n"+
-			"The sync will retry on the next cycle.",
-		time.Now().Format("2006-01-02 15:04:05 MST"),
-		html.EscapeString(syncErr.Error()),
-	)
-	return n.Notify(ctx, msg)
+type telegramErrorParams struct {
+	ctx     context.Context
+	message string
+	cause   error
+}
+
+func (n *Notifier) logAndWrap(params telegramErrorParams) error {
+	return pkgErr.WrapAndLog(pkgErr.WrapAndLogParams{
+		Context:       params.ctx,
+		CustomError:   pkgErr.NewInternalError("telegram: "+params.message, "TELEGRAM_NOTIFICATION_FAILED"),
+		OriginalError: params.cause,
+	})
 }

@@ -10,6 +10,7 @@ import (
 
 	"golang-rest-api/internal/entities"
 	"golang-rest-api/internal/infrastructure/googlesheet"
+	pkgErr "golang-rest-api/pkg/error"
 )
 
 // Writer synchronizes active product data with a Google Sheet.
@@ -103,7 +104,7 @@ func (w *Writer) readExistingRows(ctx context.Context) (map[int]existingRow, boo
 		Range:         w.sheetRange(""),
 	})
 	if err != nil {
-		return nil, false, fmt.Errorf("googlesheet: failed to read sheet: %w", err)
+		return nil, false, wrapAndLog(writerErrorParams{ctx: ctx, operation: "failed to read sheet", cause: err})
 	}
 
 	if len(values) == 0 {
@@ -165,7 +166,7 @@ func (w *Writer) WriteProducts(ctx context.Context, products []entities.Product)
 		return err
 	}
 	if err := w.deleteRows(ctx, plan.rowsToDelete); err != nil {
-		return fmt.Errorf("googlesheet: delete rows failed: %w", err)
+		return err
 	}
 	if err := w.appendRows(ctx, plan.newRows); err != nil {
 		return err
@@ -225,7 +226,7 @@ func (w *Writer) updateRows(ctx context.Context, rows []rowUpdate) error {
 		Data:          values,
 	})
 	if err != nil {
-		return fmt.Errorf("googlesheet: batch update failed: %w", err)
+		return wrapAndLog(writerErrorParams{ctx: ctx, operation: "batch update failed", cause: err})
 	}
 	return nil
 }
@@ -240,7 +241,7 @@ func (w *Writer) appendRows(ctx context.Context, rows [][]interface{}) error {
 		Values:        rows,
 	})
 	if err != nil {
-		return fmt.Errorf("googlesheet: append failed: %w", err)
+		return wrapAndLog(writerErrorParams{ctx: ctx, operation: "append failed", cause: err})
 	}
 	return nil
 }
@@ -258,7 +259,7 @@ func (w *Writer) updateLastSynced(ctx context.Context) error {
 		Values:        values,
 	})
 	if err != nil {
-		return fmt.Errorf("googlesheet: failed to update last synced timestamp: %w", err)
+		return wrapAndLog(writerErrorParams{ctx: ctx, operation: "failed to update last synced timestamp", cause: err})
 	}
 
 	return nil
@@ -266,11 +267,15 @@ func (w *Writer) updateLastSynced(ctx context.Context) error {
 
 // Rows are deleted from bottom to top to avoid index shifting.
 func (w *Writer) deleteRows(ctx context.Context, rowIndices []int) error {
-	return w.service.DeleteRows(ctx, googlesheet.DeleteRowsRequest{
+	err := w.service.DeleteRows(ctx, googlesheet.DeleteRowsRequest{
 		SpreadsheetID: w.spreadsheetID,
 		SheetName:     w.sheetName,
 		RowIndices:    rowIndices,
 	})
+	if err != nil {
+		return wrapAndLog(writerErrorParams{ctx: ctx, operation: "delete rows failed", cause: err})
+	}
+	return nil
 }
 
 // fullWrite clears and rewrites the entire sheet (used on first run when the sheet is empty).
@@ -283,7 +288,7 @@ func (w *Writer) fullWrite(ctx context.Context, products []entities.Product) err
 		Range:         sheetRange,
 	})
 	if err != nil {
-		return fmt.Errorf("googlesheet: failed to clear sheet: %w", err)
+		return wrapAndLog(writerErrorParams{ctx: ctx, operation: "failed to clear sheet", cause: err})
 	}
 
 	// Build rows: header + data
@@ -300,7 +305,7 @@ func (w *Writer) fullWrite(ctx context.Context, products []entities.Product) err
 		Values:        rows,
 	})
 	if err != nil {
-		return fmt.Errorf("googlesheet: failed to write sheet: %w", err)
+		return wrapAndLog(writerErrorParams{ctx: ctx, operation: "failed to write sheet", cause: err})
 	}
 
 	return w.updateLastSynced(ctx)
@@ -313,4 +318,18 @@ func (w *Writer) sheetRange(cells string) string {
 		return "'" + title + "'"
 	}
 	return "'" + title + "'!" + cells
+}
+
+type writerErrorParams struct {
+	ctx       context.Context
+	operation string
+	cause     error
+}
+
+func wrapAndLog(params writerErrorParams) error {
+	return pkgErr.WrapAndLog(pkgErr.WrapAndLogParams{
+		Context:       params.ctx,
+		CustomError:   pkgErr.NewInternalError("googlesheet: "+params.operation, "GOOGLE_SHEET_WRITE_FAILED"),
+		OriginalError: params.cause,
+	})
 }

@@ -2,6 +2,7 @@ package config
 
 import (
 	"sync"
+	"time"
 
 	"github.com/caarlos0/env/v11"
 	"github.com/joho/godotenv"
@@ -11,11 +12,14 @@ type envConfig struct {
 	AppName string `env:"APP_NAME" envDefault:"ospos-google-sheet-sync"`
 
 	// MariaDB (OSPOS, read-only)
-	MariaDBHost     string `env:"MARIADB_HOST" envDefault:"127.0.0.1"`
-	MariaDBPort     string `env:"MARIADB_PORT" envDefault:"3306"`
-	MariaDBUser     string `env:"MARIADB_USER"`
-	MariaDBPass     string `env:"MARIADB_PASS"`
-	MariaDBDatabase string `env:"MARIADB_DATABASE" envDefault:"ospos"`
+	MariaDBHost            string        `env:"MARIADB_HOST" envDefault:"127.0.0.1"`
+	MariaDBPort            string        `env:"MARIADB_PORT" envDefault:"3306"`
+	MariaDBUser            string        `env:"MARIADB_USER"`
+	MariaDBPass            string        `env:"MARIADB_PASS"`
+	MariaDBDatabase        string        `env:"MARIADB_DATABASE" envDefault:"ospos"`
+	MariaDBMaxOpenConns    int           `env:"MARIADB_MAX_OPEN_CONNS" envDefault:"5"`
+	MariaDBMaxIdleConns    int           `env:"MARIADB_MAX_IDLE_CONNS" envDefault:"2"`
+	MariaDBConnMaxLifetime time.Duration `env:"MARIADB_CONN_MAX_LIFETIME" envDefault:"5m"`
 
 	// Google Sheets
 	GSheetCredentialsFile string `env:"GSHEET_CREDENTIALS_FILE" envDefault:"secrets/google-service-account.json"`

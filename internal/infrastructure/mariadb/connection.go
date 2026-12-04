@@ -3,7 +3,6 @@ package mariadb
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"net"
 	"time"
 
@@ -12,11 +11,14 @@ import (
 
 // Config holds the MariaDB connection parameters.
 type Config struct {
-	Host     string
-	Port     string
-	User     string
-	Password string
-	Database string
+	Host            string
+	Port            string
+	User            string
+	Password        string
+	Database        string
+	MaxOpenConns    int
+	MaxIdleConns    int
+	ConnMaxLifetime time.Duration
 }
 
 // MariaDB embeds sql.DB so its standard methods remain available and can be extended.
@@ -41,18 +43,18 @@ func NewConnection(cfg Config) (MariaDB, error) {
 
 	db, err := sql.Open("mysql", dsn)
 	if err != nil {
-		return MariaDB{}, fmt.Errorf("mariadb: failed to open connection: %w", err)
+		return MariaDB{}, err
 	}
 
-	db.SetMaxOpenConns(5)
-	db.SetMaxIdleConns(2)
-	db.SetConnMaxLifetime(5 * time.Minute)
+	db.SetMaxOpenConns(cfg.MaxOpenConns)
+	db.SetMaxIdleConns(cfg.MaxIdleConns)
+	db.SetConnMaxLifetime(cfg.ConnMaxLifetime)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := db.PingContext(ctx); err != nil {
-		db.Close()
-		return MariaDB{}, fmt.Errorf("mariadb: failed to ping: %w", err)
+		_ = db.Close()
+		return MariaDB{}, err
 	}
 
 	return MariaDB{DB: db}, nil

@@ -1,7 +1,11 @@
 package error
 
 import (
-	"fmt"
+	"context"
+	"errors"
+	"net/http"
+
+	"golang-rest-api/pkg/log"
 )
 
 type CustomError struct {
@@ -25,6 +29,27 @@ func (err CustomError) OriginalError() error {
 	return err.originalError
 }
 
+// Unwrap exposes the original cause to errors.Is and errors.As.
+func (err CustomError) Unwrap() error {
+	return err.originalError
+}
+
+// OriginalError returns the deepest cause in an error chain.
+func OriginalError(err error) error {
+	if err == nil {
+		return nil
+	}
+
+	var customErr CustomError
+	if errors.As(err, &customErr) && customErr.OriginalError() != nil {
+		return OriginalError(customErr.OriginalError())
+	}
+	if cause := errors.Unwrap(err); cause != nil {
+		return OriginalError(cause)
+	}
+	return err
+}
+
 func (err CustomError) GetStatusCode() int {
 	return err.statusCode
 }
@@ -35,10 +60,9 @@ func (err CustomError) GetErrorCode() string {
 
 func NewCustomError(params CustomErrorParams) CustomError {
 	return CustomError{
-		message:       params.Message,
-		statusCode:    params.StatusCode,
-		errorCode:     params.ErrorCode,
-		originalError: fmt.Errorf("error: %s, code: %s, status code: %d", params.Message, params.ErrorCode, params.StatusCode),
+		message:    params.Message,
+		statusCode: params.StatusCode,
+		errorCode:  params.ErrorCode,
 	}
 }
 
@@ -52,4 +76,26 @@ func NewCustomErrWithOriginalErr(
 		errorCode:     customErr.errorCode,
 		originalError: originalErr,
 	}
+}
+
+type WrapAndLogParams struct {
+	Context       context.Context
+	CustomError   CustomError
+	OriginalError error
+}
+
+// WrapAndLog adds a domain error around the original cause and logs that cause.
+func WrapAndLog(params WrapAndLogParams) CustomError {
+	wrappedErr := NewCustomErrWithOriginalErr(params.CustomError, params.OriginalError)
+	log.Error(params.Context, wrappedErr.Error(), params.OriginalError)
+	return wrappedErr
+}
+
+// NewInternalError creates a reusable internal error template.
+func NewInternalError(message, errorCode string) CustomError {
+	return NewCustomError(CustomErrorParams{
+		Message:    message,
+		ErrorCode:  errorCode,
+		StatusCode: http.StatusInternalServerError,
+	})
 }

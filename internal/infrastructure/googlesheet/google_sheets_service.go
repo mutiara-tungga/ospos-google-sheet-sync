@@ -19,7 +19,7 @@ type GoogleSheets struct {
 func newGoogleSheetsService(ctx context.Context, credentialsFile string) (*GoogleSheets, error) {
 	service, err := sheets.NewService(ctx, option.WithCredentialsFile(credentialsFile))
 	if err != nil {
-		return nil, fmt.Errorf("googlesheet: failed to create service: %w", err)
+		return nil, err
 	}
 	return &GoogleSheets{Service: service}, nil
 }
@@ -115,7 +115,7 @@ func (s *GoogleSheets) DeleteRows(ctx context.Context, request DeleteRowsRequest
 func (s *GoogleSheets) getSheetID(ctx context.Context, spreadsheetID, sheetName string) (int64, error) {
 	spreadsheet, err := s.Spreadsheets.Get(spreadsheetID).Context(ctx).Do()
 	if err != nil {
-		return 0, fmt.Errorf("googlesheet: failed to get spreadsheet metadata: %w", err)
+		return 0, err
 	}
 
 	for _, sheet := range spreadsheet.Sheets {
@@ -123,5 +123,5 @@ func (s *GoogleSheets) getSheetID(ctx context.Context, spreadsheetID, sheetName 
 			return sheet.Properties.SheetId, nil
 		}
 	}
-	return 0, fmt.Errorf("googlesheet: sheet %q not found", sheetName)
+	return 0, fmt.Errorf("sheet %q not found", sheetName)
 }
