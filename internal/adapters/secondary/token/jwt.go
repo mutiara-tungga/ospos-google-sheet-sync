@@ -11,8 +11,8 @@ type JWT struct{ generator jwt.JWTGenerator }
 
 func NewJWT(generator jwt.JWTGenerator) *JWT { return &JWT{generator: generator} }
 
-func (j *JWT) Issue(ctx context.Context, userID, username string) (service.TokenPair, error) {
-	token, err := j.generator.GenerateJWT(ctx, jwt.User{ID: userID, Username: username})
+func (j *JWT) Issue(ctx context.Context, request service.TokenIssueRequest) (service.TokenPair, error) {
+	token, err := j.generator.GenerateJWT(ctx, jwt.User{ID: request.UserID, Username: request.Username})
 	if err != nil {
 		return service.TokenPair{}, err
 	}

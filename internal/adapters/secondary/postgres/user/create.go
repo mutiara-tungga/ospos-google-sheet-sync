@@ -5,16 +5,16 @@ import (
 	"errors"
 	"fmt"
 
-	"golang-rest-api/internal/entities"
 	service "golang-rest-api/internal/service/user"
 	"golang-rest-api/pkg/log"
 
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-func (r *Repository) Create(ctx context.Context, u entities.User, actor string) error {
+func (r *Repository) Create(ctx context.Context, request service.CreateUserRequest) error {
 	const query = `INSERT INTO users (id, name, username, phone, password, created_by) VALUES ($1, $2, $3, $4, $5, $6)`
-	_, err := r.db.Exec(ctx, query, u.ID, u.Name, u.Username, u.Phone, u.Password, actor)
+	u := request.User
+	_, err := r.db.Exec(ctx, query, u.ID, u.Name, u.Username, u.Phone, u.Password, request.Actor)
 	if err == nil {
 		return nil
 	}

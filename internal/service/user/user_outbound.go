@@ -8,21 +8,36 @@ import (
 )
 
 // UserRepository is the outbound persistence port.
+type CreateUserRequest struct {
+	User  entities.User
+	Actor string
+}
+
 type UserRepository interface {
-	Create(ctx context.Context, user entities.User, actor string) error
+	Create(ctx context.Context, request CreateUserRequest) error
 	GetByID(ctx context.Context, id string) (entities.User, error)
 	GetByUsername(ctx context.Context, username string) (entities.User, error)
 }
 
 // PasswordHasher is the outbound password port.
+type PasswordMatch struct {
+	Password string
+	Hash     string
+}
+
 type PasswordHasher interface {
 	Hash(ctx context.Context, password string) (string, error)
-	Matches(ctx context.Context, password, hash string) bool
+	Matches(ctx context.Context, match PasswordMatch) bool
 }
 
 // TokenIssuer is the outbound token port.
+type TokenIssueRequest struct {
+	UserID   string
+	Username string
+}
+
 type TokenIssuer interface {
-	Issue(ctx context.Context, userID, username string) (TokenPair, error)
+	Issue(ctx context.Context, request TokenIssueRequest) (TokenPair, error)
 }
 
 type TokenPair struct {

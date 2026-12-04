@@ -1,4 +1,6 @@
 .env
 /docs
-/secrets
-/bin
+secrets/
+*.log
+bin/
+bin/

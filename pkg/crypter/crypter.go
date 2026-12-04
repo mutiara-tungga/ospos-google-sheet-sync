@@ -10,13 +10,20 @@ import (
 )
 
 var (
-	ErrFailedProcessPassword = pkgErr.NewCustomError("Failed Process Password", "FAILED_PROCESS_PASSWORD", http.StatusBadGateway)
+	ErrFailedProcessPassword = pkgErr.NewCustomError(pkgErr.CustomErrorParams{
+		Message: "Failed Process Password", ErrorCode: "FAILED_PROCESS_PASSWORD", StatusCode: http.StatusBadGateway,
+	})
 )
 
 //go:generate mockgen -destination=mock/crypter.go -package=mock transport-service/pkg/crypter Crypter
 type Crypter interface {
 	GenerateHash(ctx context.Context, password string) ([]byte, error)
-	IsPWAndHashPWMatch(ctx context.Context, password []byte, hashPass []byte) bool
+	IsPWAndHashPWMatch(ctx context.Context, pair PasswordHashPair) bool
+}
+
+type PasswordHashPair struct {
+	Password []byte
+	Hash     []byte
 }
 
 func New() crypter {
@@ -35,8 +42,8 @@ func (c crypter) GenerateHash(ctx context.Context, password string) ([]byte, err
 	return passwordHash, nil
 }
 
-func (c crypter) IsPWAndHashPWMatch(ctx context.Context, password []byte, hashPass []byte) bool {
-	err := bcrypt.CompareHashAndPassword(hashPass, password)
+func (c crypter) IsPWAndHashPWMatch(ctx context.Context, pair PasswordHashPair) bool {
+	err := bcrypt.CompareHashAndPassword(pair.Hash, pair.Password)
 	if err != nil {
 		log.Error(ctx, "error compare password", err)
 		return false

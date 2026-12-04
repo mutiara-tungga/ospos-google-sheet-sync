@@ -21,7 +21,7 @@ func (s *Service) CreateUser(ctx context.Context, cmd CreateUserCommand) (Create
 	}
 
 	u := entities.User{ID: s.newID(), Name: cmd.Name, Username: cmd.Username, Phone: cmd.Phone, Password: hash}
-	if err := s.users.Create(ctx, u, cmd.Actor); err != nil {
+	if err := s.users.Create(ctx, CreateUserRequest{User: u, Actor: cmd.Actor}); err != nil {
 		return CreateUserResult{}, err
 	}
 	return CreateUserResult{ID: u.ID, Name: u.Name, Username: u.Username, Phone: u.Phone}, nil

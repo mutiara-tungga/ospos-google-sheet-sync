@@ -16,8 +16,11 @@ func (b *Bcrypt) Hash(ctx context.Context, password string) (string, error) {
 	return string(hash), err
 }
 
-func (b *Bcrypt) Matches(ctx context.Context, password, hash string) bool {
-	return b.crypter.IsPWAndHashPWMatch(ctx, []byte(password), []byte(hash))
+func (b *Bcrypt) Matches(ctx context.Context, match service.PasswordMatch) bool {
+	return b.crypter.IsPWAndHashPWMatch(ctx, crypter.PasswordHashPair{
+		Password: []byte(match.Password),
+		Hash:     []byte(match.Hash),
+	})
 }
 
 var _ service.PasswordHasher = (*Bcrypt)(nil)
