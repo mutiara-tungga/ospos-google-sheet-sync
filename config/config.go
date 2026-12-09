@@ -9,7 +9,8 @@ import (
 )
 
 type envConfig struct {
-	AppName string `env:"APP_NAME" envDefault:"ospos-google-sheet-sync"`
+	AppName     string `env:"APP_NAME" envDefault:"ospos-google-sheet-sync"`
+	LogFilePath string `env:"LOG_FILE_PATH" envDefault:"logs/sync.log"`
 
 	// MariaDB (OSPOS, read-only)
 	MariaDBHost            string        `env:"MARIADB_HOST" envDefault:"127.0.0.1"`

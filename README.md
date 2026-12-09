@@ -101,6 +101,9 @@ MARIADB_MAX_OPEN_CONNS=5
 MARIADB_MAX_IDLE_CONNS=2
 MARIADB_CONN_MAX_LIFETIME=5m
 
+# Log file (relative to the working directory)
+LOG_FILE_PATH=logs/sync.log
+
 # Google Sheets
 GSHEET_CREDENTIALS_FILE=secrets/google-service-account.json
 GSHEET_SPREADSHEET_ID=<your-spreadsheet-id>

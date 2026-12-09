@@ -40,9 +40,10 @@ func run(ctx context.Context) error {
 	}
 
 	log.InitLogger(log.LoggerMetaData{
-		LogLevel:   "",
-		Service:    cfg.AppName + "-sync",
-		AppVersion: "v0.0.0",
+		LogLevel:    "",
+		Service:     cfg.AppName + "-sync",
+		AppVersion:  "v0.0.0",
+		LogFilePath: cfg.LogFilePath,
 	})
 
 	notifier := telegram.NewNotifier(cfg.TelegramBotToken, cfg.TelegramChatID)

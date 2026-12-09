@@ -3,6 +3,8 @@ package log
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sync"
 
 	"go.uber.org/zap"
@@ -14,9 +16,10 @@ type logger struct {
 }
 
 type LoggerMetaData struct {
-	LogLevel   string
-	Service    string
-	AppVersion string
+	LogLevel    string
+	Service     string
+	AppVersion  string
+	LogFilePath string
 }
 
 type LogField struct {
@@ -34,6 +37,12 @@ func InitLogger(metaData LoggerMetaData) {
 		zapConfig := zap.NewProductionConfig()
 		zapConfig.EncoderConfig.EncodeDuration = zapcore.MillisDurationEncoder
 		zapConfig.EncoderConfig.EncodeTime = zapcore.RFC3339TimeEncoder
+		if metaData.LogFilePath != "" {
+			if err := os.MkdirAll(filepath.Dir(metaData.LogFilePath), 0o755); err != nil {
+				panic(fmt.Errorf("failed to create log directory: %w", err))
+			}
+			zapConfig.OutputPaths = append(zapConfig.OutputPaths, metaData.LogFilePath)
+		}
 
 		zapOptions := []zap.Option{
 			zap.AddCaller(),

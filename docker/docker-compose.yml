@@ -10,6 +10,7 @@ services:
       TZ: ${TZ:-Asia/Jakarta}
     volumes:
       - ../secrets:/app/secrets:ro
+      - ../logs:/app/logs
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
