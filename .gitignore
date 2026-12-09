@@ -4,3 +4,4 @@ secrets/
 *.log
 bin/
 bin/
+.DS_Store
