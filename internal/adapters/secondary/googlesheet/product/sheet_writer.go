@@ -95,8 +95,7 @@ func rowsEqual(a, b []interface{}) bool {
 	return true
 }
 
-// readExistingRows reads the current sheet and returns a map of item_id → (row index, row data),
-// plus a boolean indicating whether the sheet is completely empty.
+// readExistingRows returns existing products and whether the sheet needs a full initialization.
 // Row index is 0-based (row 0 = header, row 1 = first data row).
 func (w *Writer) readExistingRows(ctx context.Context) (map[int]existingRow, bool, error) {
 	values, err := w.service.GetValues(ctx, googlesheet.ReadValuesRequest{
@@ -110,7 +109,7 @@ func (w *Writer) readExistingRows(ctx context.Context) (map[int]existingRow, boo
 		})
 	}
 
-	if len(values) == 0 {
+	if len(values) == 0 || !hasHeader(values[0]) {
 		return nil, true, nil
 	}
 
@@ -132,6 +131,14 @@ func (w *Writer) readExistingRows(ctx context.Context) (map[int]existingRow, boo
 		}
 	}
 	return result, false, nil
+}
+
+func hasHeader(row []interface{}) bool {
+	expected := headerRow()
+	if len(row) < len(expected) {
+		return false
+	}
+	return rowsEqual(expected, row[:len(expected)])
 }
 
 type existingRow struct {
@@ -156,11 +163,11 @@ func toInt(v interface{}) (int, error) {
 // WriteProducts updates changed rows, removes rows no longer in the active
 // product set, appends new products, and records the sync time.
 func (w *Writer) WriteProducts(ctx context.Context, products []entities.Product) error {
-	existing, isEmpty, err := w.readExistingRows(ctx)
+	existing, needsFullWrite, err := w.readExistingRows(ctx)
 	if err != nil {
 		return err
 	}
-	if isEmpty {
+	if needsFullWrite {
 		return w.fullWrite(ctx, products)
 	}
 
@@ -293,7 +300,7 @@ func (w *Writer) deleteRows(ctx context.Context, rowIndices []int) error {
 	return nil
 }
 
-// fullWrite clears and rewrites the entire sheet (used on first run when the sheet is empty).
+// fullWrite clears and rewrites the sheet when it is empty or lacks the expected header.
 func (w *Writer) fullWrite(ctx context.Context, products []entities.Product) error {
 	sheetRange := w.sheetRange("")
 
@@ -319,7 +326,7 @@ func (w *Writer) fullWrite(ctx context.Context, products []entities.Product) err
 	// Write
 	err = w.service.UpdateValues(ctx, googlesheet.UpdateValuesRequest{
 		SpreadsheetID: w.spreadsheetID,
-		Range:         sheetRange,
+		Range:         w.sheetRange("A1"),
 		Values:        rows,
 	})
 	if err != nil {

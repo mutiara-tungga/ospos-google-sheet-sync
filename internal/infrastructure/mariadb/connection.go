@@ -30,15 +30,14 @@ var _ IMariaDB = MariaDB{}
 
 // NewConnection opens a MariaDB connection pool and verifies it with a ping.
 func NewConnection(cfg Config) (MariaDB, error) {
-	dsnConfig := mysql.Config{
-		User:      cfg.User,
-		Passwd:    cfg.Password,
-		Net:       "tcp",
-		Addr:      net.JoinHostPort(cfg.Host, cfg.Port),
-		DBName:    cfg.Database,
-		ParseTime: true,
-		Params:    map[string]string{"charset": "utf8mb4"},
-	}
+	dsnConfig := mysql.NewConfig()
+	dsnConfig.User = cfg.User
+	dsnConfig.Passwd = cfg.Password
+	dsnConfig.Net = "tcp"
+	dsnConfig.Addr = net.JoinHostPort(cfg.Host, cfg.Port)
+	dsnConfig.DBName = cfg.Database
+	dsnConfig.ParseTime = true
+	dsnConfig.Params = map[string]string{"charset": "utf8mb4"}
 	dsn := dsnConfig.FormatDSN()
 
 	db, err := sql.Open("mysql", dsn)
