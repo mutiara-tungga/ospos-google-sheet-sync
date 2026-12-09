@@ -114,8 +114,8 @@ func NewPostgres(configOpts ...PostgresConfigOption) Postgres {
 	return Postgres{dbPool}
 }
 
-func (p Postgres) Get(ctx context.Context, destination any, query string, args ...any) error {
-	err := pgxscan.Get(ctx, p.Pool, destination, query, args...)
+func (p Postgres) Get(ctx context.Context, request ScanRequest) error {
+	err := pgxscan.Get(ctx, p.Pool, request.Destination, request.Query, request.Args...)
 	if pgxscan.NotFound(err) {
 		return RecordNotFound
 	}
@@ -123,6 +123,6 @@ func (p Postgres) Get(ctx context.Context, destination any, query string, args .
 	return err
 }
 
-func (p Postgres) Select(ctx context.Context, destination any, query string, args ...any) error {
-	return pgxscan.Select(ctx, p.Pool, destination, query, args...)
+func (p Postgres) Select(ctx context.Context, request ScanRequest) error {
+	return pgxscan.Select(ctx, p.Pool, request.Destination, request.Query, request.Args...)
 }

@@ -9,6 +9,17 @@ type Service struct {
 	newID     func() string
 }
 
-func NewService(users UserRepository, passwords PasswordHasher, tokens TokenIssuer) *Service {
-	return &Service{users: users, passwords: passwords, tokens: tokens, newID: uuid.NewString}
+type Dependencies struct {
+	Users     UserRepository
+	Passwords PasswordHasher
+	Tokens    TokenIssuer
+}
+
+func NewService(dependencies Dependencies) *Service {
+	return &Service{
+		users:     dependencies.Users,
+		passwords: dependencies.Passwords,
+		tokens:    dependencies.Tokens,
+		newID:     uuid.NewString,
+	}
 }

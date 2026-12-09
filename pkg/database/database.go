@@ -11,7 +11,9 @@ import (
 )
 
 var (
-	RecordNotFound = pkgErr.NewCustomError("Record Not Found", "RECORD_NOT_FOUND", http.StatusNotFound)
+	RecordNotFound = pkgErr.NewCustomError(pkgErr.CustomErrorParams{
+		Message: "Record Not Found", ErrorCode: "RECORD_NOT_FOUND", StatusCode: http.StatusNotFound,
+	})
 )
 
 type IPostgres interface {
@@ -21,6 +23,12 @@ type IPostgres interface {
 	Query(ctx context.Context, query string, args ...any) (pgx.Rows, error)
 	QueryRow(ctx context.Context, query string, args ...any) pgx.Row
 
-	Get(ctx context.Context, destination any, query string, args ...any) error
-	Select(ctx context.Context, destination any, query string, args ...any) error
+	Get(ctx context.Context, request ScanRequest) error
+	Select(ctx context.Context, request ScanRequest) error
+}
+
+type ScanRequest struct {
+	Destination any
+	Query       string
+	Args        []any
 }

@@ -1,0 +1,7 @@
+.git/
+.env
+bin/
+secrets/
+*.log
+docs/
+tech-plan/

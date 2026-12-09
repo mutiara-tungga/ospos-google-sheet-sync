@@ -46,7 +46,11 @@ func main() {
 	)
 
 	userRepo := postgres.NewRepository(db)
-	userService := service.NewService(userRepo, password.NewBcrypt(), tokenadapter.NewJWT(nil))
+	userService := service.NewService(service.Dependencies{
+		Users:     userRepo,
+		Passwords: password.NewBcrypt(),
+		Tokens:    tokenadapter.NewJWT(nil),
+	})
 
 	for _, u := range users {
 		if _, err := userService.CreateUser(ctx, u); err != nil {

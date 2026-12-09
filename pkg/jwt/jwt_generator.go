@@ -12,8 +12,12 @@ import (
 )
 
 var (
-	ErrFailedProcessJWT            = pkgErr.NewCustomError("Failed Process JWT", "FAILED_PROCESS_JWT", http.StatusInternalServerError)
-	ErrFailedJWTMethodNotSupported = pkgErr.NewCustomError("JWT Method Not Supported", "JWT_METHOD_NOT_SUPPORTED", http.StatusInternalServerError)
+	ErrFailedProcessJWT = pkgErr.NewCustomError(pkgErr.CustomErrorParams{
+		Message: "Failed Process JWT", ErrorCode: "FAILED_PROCESS_JWT", StatusCode: http.StatusInternalServerError,
+	})
+	ErrFailedJWTMethodNotSupported = pkgErr.NewCustomError(pkgErr.CustomErrorParams{
+		Message: "JWT Method Not Supported", ErrorCode: "JWT_METHOD_NOT_SUPPORTED", StatusCode: http.StatusInternalServerError,
+	})
 )
 
 type User struct {

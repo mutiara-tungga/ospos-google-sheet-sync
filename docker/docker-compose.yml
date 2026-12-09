@@ -1,14 +1,24 @@
 services:
-  postgres-golang-rest-api:
-    env_file: ".env"
-    image: postgres:14.10
+  ospos-sync:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: ospos-google-sheet-sync
+    env_file:
+      - ../.env
     environment:
-      - POSTGRES_DB=${POSTGRES_DB}
-      - POSTGRES_USER=${POSTGRES_USER}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-    ports:
-      - ${POSTGRES_PORT}:5432
+      TZ: ${TZ:-Asia/Jakarta}
     volumes:
-      - postgres-golang-rest-api-14-10:/var/lib/postgresql/data/
-volumes:
-  postgres-golang-rest-api-14-10:
+      - ../secrets:/app/secrets:ro
+      - ../logs:/app/logs
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    # If MariaDB is in another Docker network (without exposing port 3306 to host),
+    # uncomment below and set MARIADB_HOST=<mariadb-container-name> in .env:
+    # networks:
+    #   - ospos_network
+
+# networks:
+#   ospos_network:
+#     external: true

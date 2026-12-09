@@ -1,204 +1,138 @@
-# 🚀 Golang REST API
+# 🔄 OSPOS Google Sheet Sync
 
-This is an **example project** built with **Go** and **PostgreSQL**, supporting **Swagger**, **Docker**, and **Migrations**.  
-It serves as a **template** for building RESTful APIs with Golang.  
+A Go service that syncs active products (`deleted = 0`) from an **OSPOS MariaDB** Docker container to a **Google Sheet** on startup and every `1h`, with optional **Telegram** alerts on failure.
 
-## Architecture
+For the full architecture and diagrams, see [tech-plan/technical-plan-sync.md](tech-plan/technical-plan-sync.md).
 
-The API uses a hexagonal layout. `internal/service` contains use cases and the ports they need; `internal/entities` contains business entities; and `internal/adapters` contains Chi HTTP handlers plus PostgreSQL, password hashing, and JWT implementations. `cmd/api` wires these pieces together and uses Cobra for CLI commands.
+---
 
-For the user API, the dependency flow is:
+## 🏗️ Architecture
+
+The service follows a hexagonal layout:
 
 ```text
-Chi HTTP adapter -> application user use cases -> application ports
-                                               <- PostgreSQL/password/JWT adapters
+cmd/sync/main.go (Scheduler: startup + 1h ticker)
+  └── internal/service/sync/ (SyncService)
+        ├── internal/adapters/secondary/mariadb/product/  (reads ospos_items + ospos_item_quantities)
+        ├── internal/adapters/secondary/googlesheet/      (Smart Upsert to Google Sheets)
+        └── internal/adapters/secondary/telegram/         (failure alerts via Bot API)
 ```
 
-The application package does not import Chi or `pgx`. Adapters implement the application ports, and `cmd/api` provides the concrete implementations.
+### Sync Strategy (Smart Upsert)
+Instead of clearing and rewriting the entire sheet on every run:
+- **New** `item_id` → appended to the sheet
+- **Changed** row → updated in place via `BatchUpdate`
+- **Soft-deleted** (`deleted = 1`) or removed `item_id` → row deleted from the sheet
+
+### Synced Columns
+| Column | Source |
+|--------|--------|
+| Item ID | `ospos_items.item_id` |
+| Name | `ospos_items.name` |
+| Category | `ospos_items.category` |
+| Description | `ospos_items.description` |
+| Cost Price | `ospos_items.cost_price` |
+| Unit Price | `ospos_items.unit_price` |
+| Stock Qty | `SUM(ospos_item_quantities.quantity)` |
 
 ---
 
 ## 📦 Prerequisites
 
-Before diving in, make sure you have the following installed on your system:
-
-- **[Git](https://git-scm.com/downloads)**  
-  Version control system for tracking changes.
-
-- **[Go v1.22+](https://go.dev/dl)**  
-  The latest version of the Go programming language.
-
-- **[PostgreSQL](https://www.postgresql.org/download/)**  
-  A powerful, open-source object-relational database system.  
-  **OR** use **[Docker](https://hub.docker.com/_/postgres)** to run PostgreSQL in a container.
-
-- **[Golang Migrate](https://github.com/golang-migrate/migrate/tree/master)**  
-  A migration tool for managing database schema changes.
-
-- **[Swagger](https://github.com/swaggo/swag/)**  
-  For generating interactive API documentation.  
-  Install it with:
-  ```sh
-  go install github.com/swaggo/swag/cmd/swag@v1.16.4
-  ```
-
-- **Docker & Docker Compose**  
-  For containerization and managing multi-container Docker applications.
+- **Go 1.24+** (auto-managed via `go.mod` toolchain)
+- **MariaDB** running in Docker with the `ospos` database
+- **Google Cloud Service Account** JSON key with **Google Sheets API** enabled
+- *(Optional)* **Telegram Bot** for failure notifications
 
 ---
 
-## 🚀 Quick Start
+## 🚀 Setup
 
-### 1. Set Up Environment Variables
+### 1. Create Read-Only MariaDB User
 
-Before running the application, configure your environment variables:
+Set `MARIADB_PASS` in `.env`, then run the helper script in `script/setup_sync_user/setup_sync_user.sh` to create `sync_user` with `SELECT` access only on `ospos.ospos_items` and `ospos.ospos_item_quantities`:
 
-1. Copy the example environment file:
+```sh
+# If MariaDB is running in Docker (no local mysql CLI needed):
+MARIADB_CONTAINER=<your-mariadb-container> bash script/setup_sync_user/setup_sync_user.sh
 
-   ```sh
-   cp env.example .env
+# Or if mysql CLI is installed locally:
+bash script/setup_sync_user/setup_sync_user.sh
+```
+
+*(Optionally override `MARIADB_PASS=<password>`, `DB_ADMIN_USER=root`, or `DB_ADMIN_PASS=<root-pass>` inline.)*
+
+### 2. Google Sheets Setup
+
+1. In [Google Cloud Console](https://console.cloud.google.com), enable **Google Sheets API**.
+2. Create a **Service Account**, generate a JSON key, and save it to `secrets/google-service-account.json`.
+3. Open your target Google Sheet and **Share** it with the Service Account email (`client_email` in the JSON) as **Editor**.
+4. Copy the **Spreadsheet ID** from the sheet URL:
+   `https://docs.google.com/spreadsheets/d/<SPREADSHEET_ID>/edit`
+
+### 3. Telegram Alert Setup (Optional)
+
+1. Open Telegram and message **@BotFather** → send `/newbot` and follow the prompts to get your **Bot Token**.
+2. Create a Telegram group (or use an existing one) and add your bot to the group.
+3. In the group, send a command mentioning your bot so it receives the update (Group Privacy is enabled by default):
+   ```text
+   /start @your_bot_username
    ```
+4. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` in your browser and copy `"chat":{"id":...}` (negative number for groups, e.g. `-1001234567890`).
 
-2. Open `.env` and update the configuration based on your preferences.  
-   **Note:** For JWT environment variables, check the section **[Generate RSA Keys for JWT](#-generate-rsa-keys-for-jwt---lock-it-down)**.
+*(Leave `TELEGRAM_BOT_TOKEN` empty to disable Telegram alerts.)*
 
-### 2. Generate Swagger Documentation
+### 4. Configure Environment Variables
 
-Swagger documentation is crucial for understanding and testing your API endpoints. To generate the documentation, run:
-
-```sh
-swag init -g cmd/api/main.go
-```
-
-This command scans your code for Swagger annotations and creates the necessary documentation files.
-
-### 3. Start the API Server
-
-To launch your API server in development mode, execute:
+Copy `env.example` to `.env` and fill in your values:
 
 ```sh
-go run ./cmd/api serve
+cp env.example .env
 ```
 
-Use `go run ./cmd/api --help` to list commands.
+```env
+# MariaDB (OSPOS, read-only)
+MARIADB_HOST=127.0.0.1
+MARIADB_PORT=3306
+MARIADB_USER=sync_user
+MARIADB_PASS=<password>
+MARIADB_DATABASE=ospos
+MARIADB_MAX_OPEN_CONNS=5
+MARIADB_MAX_IDLE_CONNS=2
+MARIADB_CONN_MAX_LIFETIME=5m
 
-Your API is now running, and you can start making requests.
+# Log file (relative to the working directory)
+LOG_FILE_PATH=logs/sync.log
+
+# Google Sheets
+GSHEET_CREDENTIALS_FILE=secrets/google-service-account.json
+GSHEET_SPREADSHEET_ID=<your-spreadsheet-id>
+GSHEET_SHEET_NAME=Products
+
+# Sync
+SYNC_INTERVAL=1h
+
+# Telegram Alerts (optional)
+TELEGRAM_BOT_TOKEN=<bot-token>
+TELEGRAM_CHAT_ID=<chat-id>
+```
 
 ---
 
-## 🐳 PostgreSQL with Docker
-
-If you prefer running PostgreSQL in a container, follow these steps:
-
-1. **Copy the Environment File**
-
-   Create a new environment configuration file by copying the example:
-
-   ```sh
-   cp docker/env.example docker/.env
-   ```
-
-2. **Customize Your Environment Variables**
-
-   Open the `docker/.env` file and update the variables (e.g., database name, user, password) to match your desired configuration.
-
-3. **Start the PostgreSQL Container**
-
-   Launch the container using Docker Compose:
-
-   ```sh
-   docker compose -f docker/docker-compose.yml -p golang-rest-api-infra up -d
-   ```
-
-4. **Verify the Container Status**
-
-   Check that your container is running properly:
-
-   ```sh
-   docker ps -a
-   ```
-
----
-
-## 📂 Database Migrations - Keep It Fresh!
-
-Managing your database schema is critical. Use Golang Migrate to handle migrations.
-
-### Create a New Migration
-
-Generate a new migration file by running:
+## ▶️ Running
 
 ```sh
-make new_migration name={migration_name}
+make run-sync
 ```
 
-Replace `{migration_name}` with a descriptive name for your migration.
-
-### Apply Migrations
-
-Before running migrations, set your database URL:
+Or directly:
 
 ```sh
-export DB_URL=postgresql://{db_user}:{db_password}@{db_host}:{db_port}/{db_name}?sslmode=disable
+go run ./cmd/sync
 ```
 
-Then apply all pending migrations:
-
-```sh
-make migrateup
-```
-
-This will update your database schema to match the latest version.
-
----
-
-## 🔹 Seed Initial Data
-
-Seeding data is essential for testing and initial setup.
-
-1. **Copy the Seeding Environment File**
-
-   ```sh
-   cp script/seed_user/env.example script/seed_user/.env
-   ```
-
-2. **Update the `.env` File**
-
-   Edit the file with your specific database configuration details.
-
-3. **Prepare the CSV File**
-
-   Fill in the CSV file with the initial user data.
-
-4. **Run the Seeding Script**
-
-   Populate your database with the seed data:
-
-   ```sh
-   go run script/seed_user/seed_user.go
-   ```
-
----
-
-## 🔐 Generate RSA Keys for JWT - Lock It Down!
-
-Secure your API with JWT-based authentication by generating RSA keys.
-
-### Generate the Private Key
-
-Create a secure private key:
-
-```sh
-openssl genpkey -algorithm RSA -out private_key.pem -pkeyopt rsa_keygen_bits:2048
-```
-
-### Generate the Public Key
-
-Extract the public key from the private key:
-
-```sh
-openssl rsa -pubout -in private_key.pem -out public_key.pem
-```
-
-These keys will be used for signing and verifying JWT tokens.
-
+The service will:
+1. Run an initial sync immediately on startup.
+2. Sync again every `SYNC_INTERVAL` (default `1h`).
+3. Send a Telegram alert if a sync fails (when configured).
+4. Shut down gracefully on `SIGINT` / `SIGTERM`.

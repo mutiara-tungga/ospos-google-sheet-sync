@@ -16,7 +16,9 @@ type JWTParser interface {
 }
 
 var (
-	ErrorJWTInvalid = pkgErr.NewCustomError("jwt not valid", "INVALID_JWT", http.StatusUnauthorized)
+	ErrorJWTInvalid = pkgErr.NewCustomError(pkgErr.CustomErrorParams{
+		Message: "jwt not valid", ErrorCode: "INVALID_JWT", StatusCode: http.StatusUnauthorized,
+	})
 )
 
 type JWTParserOptions func(*jwtParser) error

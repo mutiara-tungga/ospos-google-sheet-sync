@@ -14,7 +14,9 @@ import (
 
 type claimsKey struct{}
 
-var errUnauthorized = pkgErr.NewCustomError("unauthorized", "UNAUTHORIZED", http.StatusUnauthorized)
+var errUnauthorized = pkgErr.NewCustomError(pkgErr.CustomErrorParams{
+	Message: "unauthorized", ErrorCode: "UNAUTHORIZED", StatusCode: http.StatusUnauthorized,
+})
 
 func JWTAuth(parser jwt.JWTParser, cookieName string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {

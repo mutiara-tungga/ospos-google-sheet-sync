@@ -12,7 +12,9 @@ const (
 	RefreshTokenCookieName = "refresh_token"
 )
 
-var errorInvalidJSON = pkgErr.NewCustomError("invalid json payload", "ERROR_INVALID_JSON_PAYLOAD", http.StatusBadRequest)
+var errorInvalidJSON = pkgErr.NewCustomError(pkgErr.CustomErrorParams{
+	Message: "invalid json payload", ErrorCode: "ERROR_INVALID_JSON_PAYLOAD", StatusCode: http.StatusBadRequest,
+})
 
 type UserHandler struct{ useCases service.UserUseCases }
 
